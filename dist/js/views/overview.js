@@ -1,0 +1,1042 @@
+import {
+  e,
+  button,
+  table,
+  fmt,
+  today,
+  calendar,
+  empty,
+  select
+} from '../components/ui.js';
+
+import { icon } from '../components/icons.js';
+
+const link = (text, href, cls = 'text-link') =>
+  `<a class="${cls}" href="#${href}">${text}</a>`;
+
+const heading = (title, caption, action = '') => `
+  <div class="page-intro">
+    <div>
+      <p class="eyebrow">A LITTLE CLARITY, EVERY DAY</p>
+      <h2>${title}</h2>
+      <p>${caption}</p>
+    </div>
+    ${action}
+  </div>
+`;
+
+const metric = (
+  label,
+  value,
+  caption,
+  name,
+  route,
+  tone = ''
+) => `
+  <a href="#${route}" class="metric ${tone}">
+    <div class="metric-top">
+      <span>${label}</span>
+      <span class="metric-icon">${icon(name)}</span>
+    </div>
+    <strong>${value}</strong>
+    <small>${caption}</small>
+  </a>
+`;
+
+const panel = (title, caption, body, action = '') => `
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h3>${title}</h3>
+        ${caption ? `<p>${caption}</p>` : ''}
+      </div>
+      ${action}
+    </div>
+    ${body}
+  </section>
+`;
+
+const updates = d =>
+  d.announcements.slice(0, 3).map(a => `
+    <button
+      class="update-row"
+      data-action="announcement"
+      data-id="${e(a.id)}"
+    >
+      <span class="soft-icon">${icon('announcements')}</span>
+      <span>
+        <b>${e(a.title)}</b>
+        <small>
+          ${fmt(a.createdAt)} ·
+          ${a.classId ? 'Class update' : 'School-wide'}
+        </small>
+      </span>
+    </button>
+  `).join('') || empty('No announcements yet.');
+
+const activity = d =>
+  d.audit.slice(0, 4).map(a => `
+    <div class="activity-row">
+      <span class="activity-mark">${icon('check')}</span>
+      <div>
+        <b>${e(a.action.replaceAll('.', ' '))}</b>
+        <p>
+          ${e(d.users.find(u => u.id === a.actor)?.name || a.actor)}
+          · ${fmt(a.at)}
+        </p>
+      </div>
+    </div>
+  `).join('') || `
+    <div class="quiet-state">
+      ${icon('audit')}
+      <b>A fresh start</b>
+      <p>School changes will appear here as your team works.</p>
+    </div>
+  `;
+
+function classRows(d) {
+  return d.classes.slice(0, 5).map(c => `
+    <a class="class-row" href="#classes">
+      <span class="class-initial">
+        ${e(c.name.replaceAll(' ', ''))}
+      </span>
+
+      <div>
+        <b>Grade ${e(c.name)}</b>
+        <small>
+          ${e(
+            d.users.find(u => u.id === c.teacherId)?.name ||
+            'Teacher unassigned'
+          )}
+        </small>
+      </div>
+
+      <div class="class-time">
+        <b>${e(c.time)}</b>
+        <small>Room ${e(c.room)}</small>
+      </div>
+    </a>
+  `).join('') || empty('Create a class to get started.');
+}
+
+// Uses only announcements already authorized by the data projection.
+// Copy before sorting so the original state is not modified.
+function studentAnnouncements(d) {
+  const announcements = [...d.announcements].sort(
+    (a, b) =>
+      (Date.parse(b.createdAt) || 0) -
+      (Date.parse(a.createdAt) || 0)
+  );
+
+  const body = announcements.length
+    ? updates({ ...d, announcements })
+    : empty('No new announcements.');
+
+  return panel(
+    'Announcements',
+    'Latest updates from your school and class.',
+    body,
+    link('View all', 'announcements')
+  );
+}
+
+export function overview(ctx) {
+  const d = ctx.data;
+  const role = d.user.role;
+
+  const students = d.users.filter(
+    u => u.role === 'student' && u.active
+  );
+
+  const ungraded = d.submissions.filter(s => s.score == null);
+  const date = today();
+
+  const present = d.attendance.filter(
+    a => a.date === date && a.status === 'present'
+  ).length;
+
+  if (role === 'admin') {
+    const unassigned = students.filter(
+      u => !d.classes.some(c => c.id === u.classId)
+    );
+
+    const inactive = d.users.filter(u => !u.active);
+    const hidden = d.messages.filter(m => m.status === 'hidden');
+
+    const enrolled = d.enrollments.filter(en =>
+      en.status === 'confirmed' &&
+      d.schoolYears.some(y => y.id === en.yearId && y.active) &&
+      students.some(s => s.id === en.studentId)
+    ).length;
+
+    return heading(
+      'A brighter day starts here.',
+      'Your school, your people, and what needs your attention.',
+      button(
+        icon('users') + ' Add account',
+        'user-new',
+        '',
+        'btn primary'
+      )
+    ) + `
+      <div class="metrics">
+        ${metric(
+          'Enrolled students',
+          enrolled,
+          'Confirmed in the active school year',
+          'users',
+          'students'
+        )}
+
+        ${metric(
+          'Teaching team',
+          d.users.filter(
+            u => u.role === 'teacher' && u.active
+          ).length,
+          'Supporting every learner',
+          'teachers',
+          'teachers'
+        )}
+
+        ${metric(
+          'Classes',
+          d.classes.length,
+          'Across your school',
+          'classes',
+          'classes'
+        )}
+
+        ${metric(
+          'Present today',
+          present,
+          `${d.attendance.filter(a => a.date === date).length}
+           attendance records today`,
+          'check',
+          'classes',
+          'gold'
+        )}
+      </div>
+
+      <div class="overview-columns">
+        <div class="overview-primary">
+          ${panel(
+            'School at a glance',
+            'Regular class schedules',
+            classRows(d),
+            link('View classes', 'classes')
+          )}
+
+          ${panel(
+            'Needs attention',
+            'Small actions that keep the school moving.',
+            `
+              <div class="attention-grid">
+                <a href="#students">
+                  <strong>${unassigned.length}</strong>
+                  <b>Unassigned students</b>
+                  <span>Check class placement</span>
+                </a>
+
+                <a href="#users">
+                  <strong>${inactive.length}</strong>
+                  <b>Inactive accounts</b>
+                  <span>Review account status</span>
+                </a>
+
+                <a href="#moderation">
+                  <strong>${hidden.length}</strong>
+                  <b>Hidden messages</b>
+                  <span>Review moderation</span>
+                </a>
+              </div>
+            `
+          )}
+
+          ${panel(
+            'Recent activity',
+            'Latest changes across the school',
+            activity(d),
+            link('Activity log', 'audit')
+          )}
+        </div>
+
+        <aside class="overview-secondary">
+          <section class="welcome-card">
+            ${icon('sun')}
+            <p>GROWING TOGETHER</p>
+            <h3>Make room for<br>bright beginnings.</h3>
+            <span>
+              One lesson. One connection.<br>
+              One little milestone at a time.
+            </span>
+          </section>
+
+          ${panel(
+            'Quick actions',
+            '',
+            `
+              <div class="quick-actions">
+                ${button(
+                  icon('users') + ' Add student',
+                  'student-new'
+                )}
+
+                ${button(
+                  icon('classes') + ' Create class',
+                  'class-new'
+                )}
+
+                ${button(
+                  icon('announcements') + ' Post update',
+                  'announcement-new'
+                )}
+
+                ${link(
+                  icon('download') + ' Export records',
+                  'settings',
+                  'btn'
+                )}
+              </div>
+            `
+          )}
+
+          ${panel(
+            'School updates',
+            '',
+            updates(d),
+            link('View all', 'announcements')
+          )}
+        </aside>
+      </div>
+    `;
+  }
+
+  if (role === 'parent') {
+    const child =
+      students.find(u => u.id === ctx.child) || students[0];
+
+    const sid = child?.id;
+
+    const work = d.assignments.filter(
+      a => a.classId === child?.classId
+    );
+
+    const submitted = d.submissions.filter(
+      s => s.studentId === sid
+    );
+
+    const att = d.attendance.filter(
+      a => a.studentId === sid
+    );
+
+    const feedback = submitted
+      .filter(s => s.score != null)
+      .slice(-3)
+      .reverse();
+
+    return heading(
+      'Every little step matters.',
+      'Stay close to your child’s learning journey.',
+      select(
+        'Your child',
+        'child',
+        students.map(s => [s.id, s.name]),
+        sid,
+        'data-action="child-filter"'
+      )
+    ) + `
+      <div class="child-banner">
+        <span class="avatar">
+          ${e(child?.name.charAt(0) || '?')}
+        </span>
+
+        <div>
+          <h3>${e(child?.name || 'No child linked yet')}</h3>
+          <p>
+            ${e(
+              d.classes.find(c => c.id === child?.classId)?.name ||
+              'Contact the school to link a child'
+            )}
+          </p>
+        </div>
+
+        ${link('Message teacher', 'messages', 'btn primary')}
+      </div>
+
+      <div class="metrics three">
+        ${metric(
+          'Work submitted',
+          submitted.length,
+          `${work.length} assigned activities`,
+          'assignments',
+          'grades'
+        )}
+
+        ${metric(
+          'Graded activities',
+          submitted.filter(s => s.score != null).length,
+          'Feedback from your teacher',
+          'grades',
+          'grades'
+        )}
+
+        ${metric(
+          'Attendance',
+          att.filter(a => a.status === 'present').length,
+          `${att.length} recorded school days`,
+          'check',
+          'calendar'
+        )}
+      </div>
+
+      <div class="overview-columns">
+        <div>
+          ${panel(
+            'Latest feedback',
+            'Celebrate progress, together.',
+            feedback.map(s => `
+              <button
+                class="feedback-row"
+                data-action="submission"
+                data-id="${s.id}"
+              >
+                <span class="score-pill">
+                  ${s.score}/${
+                    d.assignments.find(
+                      a => a.id === s.assignmentId
+                    )?.maxScore || 100
+                  }
+                </span>
+
+                <div>
+                  <b>
+                    ${e(
+                      d.assignments.find(
+                        a => a.id === s.assignmentId
+                      )?.title
+                    )}
+                  </b>
+                  <p>${e(s.feedback || 'Grade published')}</p>
+                </div>
+              </button>
+            `).join('') ||
+              empty('Feedback will appear when work is graded.'),
+            link('View grades', 'grades')
+          )}
+
+          ${panel('School updates', '', updates(d))}
+        </div>
+
+        <aside>
+          ${calendar(ctx)}
+          ${panel('Coming up', '', upcoming(d))}
+        </aside>
+      </div>
+    `;
+  }
+
+  const own = d.submissions.filter(
+    s => s.studentId === d.user.id
+  );
+
+  const pending = d.assignments.filter(
+    a => !own.some(s => s.assignmentId === a.id)
+  );
+
+  const done = d.progress.filter(
+    p => p.studentId === d.user.id
+  ).length;
+
+  // The shell already renders the enrollment banner.
+  // Student announcements therefore appear immediately below it.
+ return heading(
+  role === 'teacher'
+    ? 'Ready for another day of discovery?'
+    : 'Hello, bright mind. Let’s grow!',
+
+  role === 'teacher'
+    ? 'Your classes, teaching tasks, and student progress in one place.'
+    : 'Your next lesson and little victories are waiting.',
+
+  role === 'teacher'
+    ? link(
+        icon('assignments') + ' Release activity',
+        'releases',
+        'btn primary'
+      )
+    : link('Explore lessons', 'modules', 'btn primary')
+)
++ (role === 'student'
+  ? `<div style="margin-bottom: 24px;">
+       ${studentAnnouncements(d)}
+     </div>`
+  : '')
++ `
+  <div class="metrics">
+  
+      ${
+        role === 'teacher'
+          ? metric(
+              'My students',
+              students.length,
+              'Across assigned classes',
+              'users',
+              'classes'
+            ) +
+            metric(
+              'My classes',
+              d.classes.length,
+              'Your teaching schedule',
+              'classes',
+              'classes'
+            ) +
+            metric(
+              'To review',
+              ungraded.length,
+              'Submissions waiting for feedback',
+              'grades',
+              'grades',
+              'gold'
+            ) +
+            metric(
+              'Lessons',
+              d.modules.length,
+              'Admin-published lessons',
+              'modules',
+              'modules'
+            )
+          : metric(
+              'To complete',
+              pending.length,
+              'Assignments to work on',
+              'assignments',
+              'assignments',
+              'gold'
+            ) +
+            metric(
+              'Submitted',
+              own.length,
+              'Your work is with your teacher',
+              'check',
+              'assignments'
+            ) +
+            metric(
+              'Lessons completed',
+              done,
+              `${d.modules.length} available lessons`,
+              'modules',
+              'modules'
+            ) +
+            metric(
+              'Graded work',
+              own.filter(s => s.score != null).length,
+              'See your teacher’s feedback',
+              'grades',
+              'grades'
+            )
+      }
+    </div>
+
+    <div class="overview-columns">
+      <div>
+        ${
+          role === 'teacher'
+            ? panel(
+                'Ready for your feedback',
+                'A little encouragement goes a long way.',
+                ungraded.slice(0, 5).map(s => `
+                  <button
+                    class="review-row"
+                    data-action="submission"
+                    data-id="${s.id}"
+                  >
+                    <span class="soft-icon">
+                      ${icon('assignments')}
+                    </span>
+
+                    <div>
+                      <b>
+                        ${e(
+                          d.assignments.find(
+                            a => a.id === s.assignmentId
+                          )?.title
+                        )}
+                      </b>
+                      <small>
+                        ${e(
+                          d.users.find(
+                            u => u.id === s.studentId
+                          )?.name
+                        )}
+                        · ${fmt(s.submittedAt)}
+                      </small>
+                    </div>
+
+                    <span class="badge">Review</span>
+                  </button>
+                `).join('') ||
+                  empty(
+                    'You’re all caught up. No work waiting for review.'
+                  ),
+                link('Gradebook', 'grades')
+              )
+            : panel(
+                'Your next steps',
+                'Pick an activity and give it your best.',
+                pending.slice(0, 4).map(a => `
+                  <button
+                    class="review-row"
+                    data-action="assignment"
+                    data-id="${a.id}"
+                  >
+                    <span class="soft-icon">
+                      ${icon('assignments')}
+                    </span>
+
+                    <div>
+                      <b>${e(a.title)}</b>
+                      <small>
+                        ${e(a.subject)} · Due ${fmt(a.due)}
+                      </small>
+                    </div>
+
+                    <span class="badge ${
+                      new Date(a.due) < new Date() ? 'danger' : ''
+                    }">
+                      ${
+                        new Date(a.due) < new Date()
+                          ? 'Overdue'
+                          : 'To do'
+                      }
+                    </span>
+                  </button>
+                `).join('') ||
+                  empty('All assigned work has been submitted.'),
+                link('All assignments', 'assignments')
+              )
+        }
+
+        ${
+          role === 'teacher'
+            ? panel(
+                'My classes',
+                'Your regular teaching schedule',
+                classRows(d),
+                link('Take attendance', 'classes')
+              )
+            : panel(
+                'Continue learning',
+                'A little curiosity goes a long way.',
+                d.modules.filter(m =>
+                  !d.progress.some(p =>
+                    p.moduleId === m.id &&
+                    p.studentId === d.user.id
+                  )
+                ).slice(0, 3).map(m => `
+                  <button
+                    class="review-row"
+                    data-action="lesson"
+                    data-id="${m.id}"
+                  >
+                    <span class="soft-icon">
+                      ${icon('modules')}
+                    </span>
+
+                    <div>
+                      <b>${e(m.title)}</b>
+                      <small>${e(m.subject)}</small>
+                    </div>
+
+                    <span class="badge success">Open</span>
+                  </button>
+                `).join('') ||
+                  empty('You’ve completed every available lesson.')
+              )
+        }
+
+        ${
+          role === 'teacher'
+            ? panel(
+                'School updates',
+                '',
+                updates(d),
+                link('View all', 'announcements')
+              )
+            : ''
+        }
+      </div>
+
+      <aside>
+        ${calendar(ctx)}
+
+        ${
+          role === 'teacher'
+            ? panel(
+                'My checklist',
+                '',
+                d.tasks.map(t => `
+                  <label class="task">
+                    <input
+                      type="checkbox"
+                      data-action="task-toggle"
+                      data-id="${t.id}"
+                      ${t.done ? 'checked' : ''}
+                    >
+                    <span class="${t.done ? 'line-through' : ''}">
+                      ${e(t.title)}
+                    </span>
+                  </label>
+                `).join('') ||
+                  empty('Add a task to plan your day.'),
+                button('Add task', 'task-new', '', 'text-link')
+              )
+            : panel('Coming up', '', upcoming(d))
+        }
+      </aside>
+    </div>
+  `;
+}
+
+function upcoming(d) {
+  return d.events
+    .filter(ev => ev.date >= today())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 4)
+    .map(ev => `
+      <button
+        class="update-row"
+        data-action="day"
+        data-id="${ev.date}"
+      >
+        <span class="soft-icon">${icon('calendar')}</span>
+        <span>
+          <b>${e(ev.title)}</b>
+          <small>${fmt(ev.date)} · ${e(ev.time)}</small>
+        </span>
+      </button>
+    `).join('') ||
+    empty('No upcoming events. Check the calendar for past events.');
+}
+
+export function directory(ctx) {
+  const d = ctx.data;
+  const studentsPage = ctx.route === 'students';
+  const q = (ctx.directorySearch || '').toLowerCase();
+  const role = ctx.directoryRole || '';
+
+  const people = d.users.filter(u =>
+    (!studentsPage || ['student', 'parent'].includes(u.role)) &&
+    (!role || u.role === role) &&
+    `${u.name} ${u.username}`.toLowerCase().includes(q)
+  );
+
+  return heading(
+    studentsPage ? 'Students & families' : 'School accounts',
+    studentsPage
+      ? 'Keep every learner connected to their class and family.'
+      : 'Manage access for your school community.',
+    button('Add account', 'user-new', '', 'btn primary')
+  ) + `
+    <section class="panel">
+      <div class="directory-toolbar">
+        <label class="search-field">
+          ${icon('search')}
+          <input
+            id="directory-search"
+            placeholder="Search name or username"
+            aria-label="Search accounts"
+            value="${e(ctx.directorySearch || '')}"
+          >
+        </label>
+
+        ${select(
+          'Role',
+          'directoryRole',
+          [
+            ['', 'All roles'],
+            ...(
+              studentsPage
+                ? ['student', 'parent']
+                : ['student', 'parent', 'teacher', 'admin']
+            ).map(r => [
+              r,
+              r[0].toUpperCase() + r.slice(1)
+            ])
+          ],
+          role,
+          'data-action="directory-role"'
+        )}
+      </div>
+
+      ${table(
+        ['Person', 'Role', 'Class / linked children', 'Status', ''],
+        people.map(u => [
+          `
+            <div class="person-cell">
+              <span class="avatar small">
+                ${e(u.name.charAt(0))}
+              </span>
+              <span>
+                <b>${e(u.name)}</b>
+                <small>@${e(u.username)}</small>
+              </span>
+            </div>
+          `,
+          e(u.role),
+          e(
+            u.role === 'parent'
+              ? (u.children || []).map(id =>
+                  d.users.find(v => v.id === id)?.name || 'Unknown'
+                ).join(', ') || 'No child linked'
+              : d.classes.find(c => c.id === u.classId)?.name ||
+                u.subject ||
+                '—'
+          ),
+          `
+            <span class="badge ${u.active ? 'success' : ''}">
+              ${u.active ? 'Active' : 'Inactive'}
+            </span>
+          `,
+          button('View & edit', 'user-edit', u.id, 'btn small')
+        ])
+      )}
+
+      <p class="result-count">${people.length} accounts</p>
+    </section>
+  `;
+}
+
+export function moderation(ctx) {
+  const d = ctx.data;
+
+  return heading(
+    'A safe space to connect.',
+    'Review teacher-led conversations and manage message visibility.'
+  ) + panel(
+    'Communication moderation',
+    'Hidden messages remain available for administrator review.',
+    table(
+      ['From', 'To', 'Message', 'Status', ''],
+      d.messages.map(m => [
+        e(d.users.find(u => u.id === m.from)?.name),
+        e(d.users.find(u => u.id === m.to)?.name),
+        e(m.body),
+        e(m.status),
+        button(
+          m.status === 'visible' ? 'Hide' : 'Restore',
+          'moderate',
+          m.id,
+          'btn small'
+        )
+      ])
+    )
+  );
+}
+
+export function reports(ctx) {
+  const d = ctx.data;
+
+  const reportTypes = [
+    [
+      'students',
+      'Student directory',
+      'Student accounts and class placements',
+      'users'
+    ],
+    [
+      'attendance',
+      'Attendance records',
+      'Recorded attendance by date and class',
+      'check'
+    ],
+    [
+      'grades',
+      'Grading report',
+      'Submitted work, scores, and teacher feedback',
+      'grades'
+    ]
+  ];
+
+  return heading(
+    'Turn records into a clearer picture.',
+    'Export school records or print the current report.'
+  ) + `
+    <div class="report-grid">
+      ${reportTypes.map(([id, title, desc, ic]) => `
+        <section class="panel report-card">
+          <span class="soft-icon">${icon(ic)}</span>
+          <h3>${title}</h3>
+          <p>${desc}</p>
+          ${button(
+            icon('download') + ' Export CSV',
+            'export-csv',
+            id,
+            'btn'
+          )}
+        </section>
+      `).join('')}
+    </div>
+
+    ${panel(
+      'School summary',
+      'Current records available to your account',
+      table(
+        ['Record', 'Total'],
+        [
+          [
+            'Active students',
+            d.users.filter(
+              u => u.role === 'student' && u.active
+            ).length
+          ],
+          ['Classes', d.classes.length],
+          ['Assignments', d.assignments.length],
+          ['Submissions', d.submissions.length],
+          [
+            'Graded submissions',
+            d.submissions.filter(s => s.score != null).length
+          ],
+          ['Attendance records', d.attendance.length]
+        ]
+      ),
+      button('Print report', 'print-report', '', 'btn')
+    )}
+  `;
+}
+
+export function settings(ctx) {
+  return heading(
+    'Keep your school records close.',
+    'Export a dated copy of your school data.'
+  ) + `
+    <div class="settings-grid">
+      ${panel(
+        'Data backup',
+        'For school administrators',
+        `
+                  <p class="settings-copy">
+            ${
+              ctx.api.mode === 'server'
+                ? `Download school records and referenced private
+                   attachments. This archive includes password hashes
+                   and confidential school data. It is not encrypted.
+                   Keep it in protected storage. Browser exports are
+                   limited to 50 MB.`
+                : `Download a copy of this browser's demo records.`
+            }
+          </p>
+
+          ${button(
+            icon('download') + ' Download backup',
+            'backup-export',
+            '',
+            'btn primary'
+          )}
+
+             <p class="muted note">
+            Verify the downloaded archive before relying on it.
+            It does not include database schema definitions, sessions,
+            server settings, or unreferenced storage files.
+            Restoration must be tested separately; downloading this
+            archive does not replace any records.
+          </p>
+        `
+      )}
+
+      ${panel(
+        'Connection',
+        'Current operating mode',
+        `
+          <dl class="settings-details">
+            <dt>Data source</dt>
+            <dd>
+              ${
+                ctx.api.mode === 'server'
+                  ? 'School Node server'
+                  : 'Browser demo'
+              }
+            </dd>
+
+            <dt>Access</dt>
+            <dd>
+              ${
+                ctx.api.mode === 'server'
+                  ? 'Server-enforced roles'
+                  : 'Sample role simulation'
+              }
+            </dd>
+
+            <dt>Portal</dt>
+            <dd>Administrator</dd>
+          </dl>
+
+          <p class="muted note">
+            ${
+              ctx.api.mode === 'server'
+                ? 'School data is persisted on your server.'
+                : 'This hosted preview uses sample records in this browser. Use the included Node server for real school operations.'
+            }
+          </p>
+        `
+      )}
+    </div>
+  `;
+}
+
+export function reportRows(d, type) {
+  if (type === 'students') {
+    return [
+      ['Name', 'Username', 'Class', 'Status'],
+      ...d.users
+        .filter(u => u.role === 'student')
+        .map(u => [
+          u.name,
+          u.username,
+          d.classes.find(c => c.id === u.classId)?.name || '',
+          u.active ? 'Active' : 'Inactive'
+        ])
+    ];
+  }
+
+  if (type === 'attendance') {
+    return [
+      ['Student', 'Class', 'Date', 'Status'],
+      ...d.attendance.map(a => [
+        d.users.find(u => u.id === a.studentId)?.name || '',
+        d.classes.find(c => c.id === a.classId)?.name || '',
+        a.date,
+        a.status
+      ])
+    ];
+  }
+
+  return [
+    ['Student', 'Assignment', 'Subject', 'Score', 'Maximum', 'Feedback'],
+    ...d.submissions.map(s => {
+      const a = d.assignments.find(
+        a => a.id === s.assignmentId
+      );
+
+      return [
+        d.users.find(u => u.id === s.studentId)?.name || '',
+        a?.title || '',
+        a?.subject || '',
+        s.score ?? '',
+        a?.maxScore ?? '',
+        s.feedback || ''
+      ];
+    })
+  ];
+}
+
+export const csv = rows =>
+  '\uFEFF' +
+  rows.map(row =>
+    row.map(v =>
+      '"' +
+      String(v ?? '')
+        .replace(/^[\s]*[=+@\-]/, "'" + '$&')
+        .replaceAll('"', '""') +
+      '"'
+    ).join(',')
+  ).join('\r\n');

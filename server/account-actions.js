@@ -1,0 +1,231 @@
+import {
+  randomUUID,
+  randomBytes,
+  scrypt
+} from 'node:crypto';
+
+import { promisify } from 'node:util';
+
+const scryptAsync = promisify(scrypt);
+
+function fail(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+function text(value, label, max) {
+  if (typeof value !== 'string') {
+    fail(`${label} is required.`);
+  }
+
+  const result = value.trim();
+
+  if (!result || result.length > max) {
+    fail(`${label} must contain 1–${max} characters.`);
+  }
+
+  return result;
+}
+
+function boolean(value) {
+  if ([true, 'true', 'on', '1', 1].includes(value)) return true;
+  if ([false, 'false', '', '0', 0, null, undefined].includes(value)) {
+    return false;
+  }
+
+  fail('Invalid account status.');
+}
+
+async function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  const key = await scryptAsync(password, salt, 64);
+
+  return `${salt}:${key.toString('hex')}`;
+}
+
+// Called inside runAction's existing transaction and setup lock.
+// Does not commit independently.
+export async function saveAccount(client, actor, payload) {
+  if (!actor.active || actor.role !== 'admin') {
+    fail('Administrator access required.', 403);
+  }
+
+  const accountId = payload.id
+    ? text(payload.id, 'Account ID', 200)
+    : null;
+
+  const name = text(payload.name, 'Full name', 200);
+  const username = text(payload.username, 'Username', 60)
+    .toLowerCase();
+
+  if (!/^[a-z0-9._-]+$/.test(username)) {
+    fail(
+      'Username can contain letters, numbers, periods, underscores, and hyphens.'
+    );
+  }
+
+  const role = payload.role;
+
+  if (!['admin', 'teacher', 'student', 'parent'].includes(role)) {
+    fail('Select a valid account role.');
+  }
+
+  const active = boolean(payload.active);
+
+  const password = payload.password ?? '';
+
+  if (typeof password !== 'string') {
+    fail('Invalid password.');
+  }
+
+  if (
+    (!accountId && !password) ||
+    (password && (password.length < 12 || password.length > 256))
+  ) {
+    fail('Password must contain 12–256 characters.');
+  }
+
+  let existing = null;
+
+  if (accountId) {
+    const result = await client.query(
+      `
+        SELECT id, role, active
+        FROM elms.users
+        WHERE id = $1
+        FOR UPDATE
+      `,
+      [accountId]
+    );
+
+    existing = result.rows[0];
+
+    if (!existing) {
+      fail('Account not found. Refresh and try again.', 404);
+    }
+
+    // Changing roles could invalidate enrollment and teaching records.
+    if (existing.role !== role) {
+      fail('An existing account’s role cannot be changed.', 409);
+    }
+
+    if (accountId === actor.id && !active) {
+      fail('You cannot deactivate your own account.');
+    }
+  }
+
+  const duplicate = await client.query(
+    `
+      SELECT id
+      FROM elms.users
+      WHERE LOWER(username) = $1
+        AND ($2::text IS NULL OR id <> $2)
+    `,
+    [username, accountId]
+  );
+
+  if (duplicate.rowCount) {
+    fail('That username is already in use.', 409);
+  }
+
+  if (payload.children !== undefined && !Array.isArray(payload.children)) {
+    fail('Linked children must be a list.');
+  }
+
+  const children = [...new Set(payload.children || [])];
+
+  if (children.some(id => typeof id !== 'string' || !id)) {
+    fail('Invalid linked student selection.');
+  }
+
+  if (role !== 'parent' && children.length) {
+    fail('Only parent accounts can have linked children.');
+  }
+
+  if (children.length) {
+    const result = await client.query(
+      `
+        SELECT id
+        FROM elms.users
+        WHERE id = ANY($1::text[])
+          AND role = 'student'
+        FOR SHARE
+      `,
+      [children]
+    );
+
+    if (result.rowCount !== children.length) {
+      fail('One or more linked accounts are not students.');
+    }
+  }
+
+  const targetId = accountId || randomUUID();
+
+  const passwordHash = password
+    ? await hashPassword(password)
+    : null;
+
+  if (existing) {
+    await client.query(
+      `
+        UPDATE elms.users
+        SET name = $2,
+            username = $3,
+            active = $4,
+            password_hash = COALESCE($5, password_hash)
+        WHERE id = $1
+      `,
+      [targetId, name, username, active, passwordHash]
+    );
+  } else {
+    await client.query(
+      `
+        INSERT INTO elms.users (
+          id, name, username, role, active, password_hash
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+      `,
+      [targetId, name, username, role, active, passwordHash]
+    );
+  }
+
+  if (role === 'parent') {
+    await client.query(
+      'DELETE FROM elms.parent_students WHERE parent_id = $1',
+      [targetId]
+    );
+
+    if (children.length) {
+      await client.query(
+        `
+          INSERT INTO elms.parent_students (parent_id, student_id)
+          SELECT $1, student_id
+          FROM unnest($2::text[]) AS selected(student_id)
+        `,
+        [targetId, children]
+      );
+    }
+  }
+
+  // Invalidate sessions when credentials or account status change.
+  if (existing && (passwordHash || !active)) {
+    await client.query(
+      'DELETE FROM elms.sessions WHERE user_id = $1',
+      [targetId]
+    );
+  }
+
+  return {
+    id: targetId,
+    details: {
+      operation: existing ? 'updated' : 'created',
+      username,
+      name,
+      role,
+      active,
+      linkedChildren: role === 'parent' ? children : [],
+      passwordChanged: Boolean(passwordHash)
+    }
+  };
+}
