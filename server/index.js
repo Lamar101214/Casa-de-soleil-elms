@@ -473,26 +473,15 @@ if (
       process.env.APP_ORIGIN || `http://localhost:${port}`
   });
 
-  app.listen(
-
-
-    port,
-    process.env.HOST || '127.0.0.1',
-    () => {
-      console.log(
-        `Casa De Soleil: ${
-          process.env.APP_ORIGIN || `http://localhost:${port}`
-        }`
-      );
-      server.listen(port, host, () => {
-      console.log(`Casa De Soleil: http://${host}:${port}`);
-    });
-
-      console.log(
-        'PostgreSQL mode: academic setup saves enabled; other writes remain disabled.'
-      );
-    }
+app.listen(port, host, () => {
+  console.log(
+    `Casa De Soleil: ${
+      process.env.APP_ORIGIN || `http://localhost:${port}`
+    }`
   );
+
+  console.log('PostgreSQL mode enabled.');
+});
 
   const shutdown = () => {
     app.close(async () => {
