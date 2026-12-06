@@ -6,6 +6,7 @@ import {
 } from 'node:crypto';
 
 import { promisify } from 'node:util';
+import { hashPassword } from './account-actions.js';
 import { pool } from './database.js';
 
 const scryptAsync = promisify(scrypt);
@@ -117,6 +118,7 @@ async function reserveLoginAttempt(address) {
 export async function login({
   username,
   password,
+  newPassword,
   role,
   address
 }) {
@@ -150,7 +152,7 @@ export async function login({
         role,
         active,
         email,
-        password_hash
+        password_hash, must_change_password
       FROM elms.users
       WHERE username = $1
         AND role = $2
@@ -170,6 +172,19 @@ export async function login({
     fail('Incorrect username, password, or role.', 401);
   }
 
+  if (account.must_change_password) {
+    if (!newPassword) fail('Choose your own password to finish signing in.', 428);
+    if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 256 || newPassword === password) {
+      fail('Choose a different password with 12–256 characters.', 400);
+    }
+    const nextHash = await hashPassword(newPassword);
+    const changed = await pool.query(
+      'UPDATE elms.users SET password_hash=$1, must_change_password=false WHERE id=$2 AND active AND must_change_password AND password_hash=$3',
+      [nextHash, account.id, account.password_hash]
+    );
+    if (!changed.rowCount) fail('Account changed. Sign in again.', 409);
+    account.password_hash = nextHash;
+  }
   const token = randomBytes(32).toString('hex');
   const csrf = randomBytes(24).toString('hex');
 

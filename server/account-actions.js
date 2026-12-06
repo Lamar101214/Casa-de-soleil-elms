@@ -37,7 +37,7 @@ function boolean(value) {
   fail('Invalid account status.');
 }
 
-async function hashPassword(password) {
+export async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
   const key = await scryptAsync(password, salt, 64);
 
@@ -190,6 +190,21 @@ export async function saveAccount(client, actor, payload) {
     );
   }
 
+  if (role === 'student' && Object.hasOwn(payload, 'learnerReference')) {
+    const reference = String(payload.learnerReference || '').trim();
+    const birthDate = String(payload.birthDate || '');
+    const gender = String(payload.gender || '').trim();
+    if (reference && !/^[A-Za-z0-9-]{1,40}$/.test(reference)) fail('Use up to 40 letters, numbers or hyphens for the learner ID.');
+    const parsed = new Date(birthDate + 'T00:00:00Z');
+    if (birthDate && (!Number.isFinite(+parsed) || parsed.toISOString().slice(0,10) !== birthDate || +parsed > Date.now())) fail('Enter a valid birth date in the past.');
+    if (gender.length > 60) fail('Gender must be 60 characters or fewer.');
+    const duplicate = reference && await client.query('SELECT id FROM elms.users WHERE lower(learner_reference) = lower($1) AND id <> $2', [reference, targetId]);
+    if (duplicate?.rowCount) fail('A student already uses this learner ID.', 409);
+    await client.query('UPDATE elms.users SET learner_reference=$1,birth_date=$2,gender=$3 WHERE id=$4', [reference || null,birthDate || null,gender || null,targetId]);
+  }
+  if (passwordHash && ['student','parent'].includes(role)) {
+    await client.query('UPDATE elms.users SET must_change_password=$1 WHERE id=$2', [payload.temporary === 'on' || payload.temporary === true,targetId]);
+  }
   if (role === 'parent') {
     await client.query(
       'DELETE FROM elms.parent_students WHERE parent_id = $1',

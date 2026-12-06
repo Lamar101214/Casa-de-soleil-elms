@@ -6,6 +6,7 @@ import {
 const expectedTables = [
   'grade_levels',
   'quarters',
+  'rooms',
   'school_years',
   'users',
   'parent_students',

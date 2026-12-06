@@ -6,12 +6,14 @@ import {
 
 import { downloadAttachment } from '../components/file-download.js';
 
+import { timeRange } from '../shared/timetable.js';
+
 const get = (d, collection, id) => d[collection].find((x) => x.id === id);
 
 const title = (heading, caption, actions = '') => `
   <div class="page-intro">
     <div>
-      <p class="eyebrow">LEARNING, TOGETHER</p>
+
       <h2>${e(heading)}</h2>
       <p>${e(caption)}</p>
     </div>
@@ -99,44 +101,24 @@ export function academicSetup(ctx) {
       e(sectionName(d, t.sectionId)),
       e(get(d, 'gradeSubjects', t.subjectId)?.name),
       e(get(d, 'users', t.teacherId)?.name),
-      e(`${t.days.map((n) => dayNames[n]).join(', ')} · ${t.time} · ${t.room}`),
+      e(t.days.map(n => dayNames[n]).join(', ')), e(t.time), e(t.room),
       button('Edit', 'school-teaching', t.id, 'btn small'),
     ]);
 
-  return (
-    title(
-      'Build your academic year.',
-      'Set up grade levels, subject offerings and sections before confirming enrollment.',
-      button('School year', 'school-year') +
-        button('Grade level', 'school-grade') +
-        button('Subject offering', 'school-subject') +
-        button('Section', 'school-section', '', 'btn primary')
-    ) +
-    panel(
-      'School years',
-      table(['Year', 'Quarter', 'Status', ''], yearRows) +
-        `<p class="muted note">Changing the active year changes student and teacher access. Previous enrollments, releases and grades remain stored.</p>`
-    ) +
-    `<div class="school-grid">
-      ${panel('Grade levels', table(['Grade', ''], gradeRows))}
-      ${panel(
-        'Grading weights',
-        `<p>School-configured category weights. These are not a claim of official DepEd grading policy.</p>
-        <p>Written ${d.gradeWeights.written}% · Exam ${d.gradeWeights.exam}% · Performance ${d.gradeWeights.performance}%</p>
-        ${button('Edit weights', 'school-weights')}`
-      )}
-    </div>` +
-    filters(ctx, false) +
-    panel('Subject offerings', table(['Year', 'Grade', 'Subject'], subjectRows)) +
-    panel('Sections', table(['Section', 'Adviser', 'Room', ''], sectionRows)) +
-    panel(
-      'Subject teaching assignments',
-      `<div class="toolbar">
-        <p>Each section and subject has its own teacher and weekly schedule.</p>
-        ${button('Assign teacher', 'school-teaching', '', 'btn primary')}
-      </div>` + table(['Section', 'Subject', 'Teacher', 'Schedule', ''], teachingRows)
-    )
-  );
+  const sections = {
+    years: ['School Years', () => button('Add School Year', 'school-year') + table(['School Year', 'Quarter', 'Status', 'Actions'], yearRows)],
+    grades: ['Grade Levels', () => table(['Grade Level', 'Actions'], gradeRows)],
+    subjects: ['Subject Offerings', () => button('Add Subject Offering', 'school-subject') + filters(ctx, false) + table(['School Year', 'Grade Level', 'Subject'], subjectRows)],
+    rooms: ['Rooms', () => button('Add Room','school-room') + table(['Room Name'], (d.rooms || []).map(name => [e(name)]))],
+    sections: ['Sections', () => button('Add Section', 'school-section') + filters(ctx, false) + table(['Section', 'Adviser', 'Room', 'Actions'], sectionRows)],
+    teaching: ['Teaching Assignments', () => button('Assign Teacher', 'school-teaching') + filters(ctx, false) + table(['Section', 'Subject', 'Teacher', 'Teaching Days', 'Time', 'Room', 'Actions'], teachingRows)],
+    weights: ['Grading Weights', () => panel('Quarterly Grades', `<p>Written ${d.gradeWeights.written}% · Exam ${d.gradeWeights.exam}% · Performance ${d.gradeWeights.performance}%</p>` + button('Edit Weights', 'school-weights'))]
+  };
+  const key = Object.hasOwn(sections, ctx.setupTab) ? ctx.setupTab : 'years';
+  return '<h2>Academic Setup</h2><nav class="qa-tabs" aria-label="Academic setup sections">' +
+    Object.entries(sections).map(([id, [label]]) => button(label, 'setup-tab', id, id === key ? 'btn primary' : 'btn')).join('') +
+    '</nav>' + panel(sections[key][0], sections[key][1]());
+
 }
 
 export function enrollmentPage(ctx) {
@@ -1550,6 +1532,9 @@ async function click(action, value, el) {
   }
 
     switch (action) {
+      case 'school-room':
+        f('Add Room', 'school.room.save', field('Room Name','name','','text','required maxlength="200"'));
+        break;
       case 'school-year': {
         const v = get(d, 'schoolYears', value) || {};
         f(
@@ -1582,7 +1567,7 @@ async function click(action, value, el) {
             yearGrade(v) +
             field('Section name', 'name', v.name, 'text', 'required') +
             select('Adviser', 'adviserId', teachers(), v.adviserId) +
-            field('Room', 'room', v.room, 'text', 'required')
+            select('Room', 'room', [...new Set([v.room,...(d.rooms || [])].filter(Boolean))].map(name => [name,name]), v.room, 'required')
         );
         break;
       }
@@ -1599,11 +1584,11 @@ async function click(action, value, el) {
         f(
           'Assign subject teacher',
           'school.teaching.save',
-          select('Section', 'sectionId', sections(), v.sectionId, 'data-teaching-section') +
+          h('id', v.id || '') + select('Section', 'sectionId', sections(), v.sectionId, 'data-teaching-section') +
             '<div id="teaching-subject"></div>' +
             select('Teacher', 'teacherId', teachers(), v.teacherId) +
-            field('Time', 'time', v.time, 'text', 'required placeholder="08:00–09:00"') +
-            field('Room', 'room', v.room, 'text', 'required') +
+            (v.time && !timeRange(v.time) ? '<p>Previous schedule: ' + e(v.time) + '</p>' : '') + field('Start Time','starts',timeRange(v.time)?.[0] || '', 'time','required') + field('End Time','ends',timeRange(v.time)?.[1] || '', 'time','required') +
+            select('Room', 'room', [...new Set([v.room,...(d.rooms || [])].filter(Boolean))].map(name => [name,name]), v.room, 'required') +
             `<fieldset><legend>Teaching days</legend><div class="school-days">${dayCheckboxes}</div></fieldset>`
         );
         teachingSubjects(v.subjectId);
@@ -1939,6 +1924,16 @@ case 'school-publish-selected': {
     p.subjectIds = fd.getAll('subjectIds');
     p.days = fd.getAll('days');
 
+    if (action === 'school.teaching.save') {
+      p.time = p.starts + '–' + p.ends;
+      if (!timeRange(p.time)) throw new Error('End Time must be later than Start Time.');
+      const existing = ctx.data.teachingAssignments.find(row => row.id === p.id);
+      if (existing && existing.teacherId !== p.teacherId) {
+        const name = ctx.data.users.find(user => user.id === existing.teacherId)?.name || 'the current teacher';
+        if (!window.confirm('Replace ' + name + ' for this section and subject?')) return true;
+        p.replaceTeacherId = existing.teacherId;
+      }
+    }
     if (p.attachment?.size) p.file = await readFile(p.attachment);
     delete p.attachment;
 

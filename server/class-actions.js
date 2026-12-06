@@ -1,3 +1,4 @@
+import { scheduleError } from '../dist/js/shared/timetable.js';
 import { randomUUID } from 'node:crypto';
 
 function fail(message, status = 400) {
@@ -18,6 +19,13 @@ function required(value, label, max = 200) {
   }
 
   return result;
+}
+
+async function registeredRoom(client, value) {
+  const requested = required(value, 'Room');
+  const result = await client.query('SELECT name FROM elms.rooms WHERE lower(name)=lower($1)', [requested]);
+  if (!result.rowCount) fail('Choose an existing room or add it in Academic Setup first.');
+  return result.rows[0].name;
 }
 
 async function requireTeacher(client, id) {
@@ -53,7 +61,7 @@ export async function saveSection(client, actor, payload) {
   const gradeId = required(payload.gradeId, 'Grade level');
   const name = required(payload.name, 'Section name');
   const adviserId = required(payload.adviserId, 'Adviser');
-  const room = required(payload.room, 'Room');
+  const room = await registeredRoom(client, payload.room);
 
   const references = await client.query(
     `
@@ -160,6 +168,7 @@ export async function saveSection(client, actor, payload) {
   };
 }
 
+
 export async function saveTeachingAssignment(client, actor, payload) {
   if (!actor.active || actor.role !== 'admin') {
     fail('Administrator access required.', 403);
@@ -169,7 +178,7 @@ export async function saveTeachingAssignment(client, actor, payload) {
   const subjectId = required(payload.subjectId, 'Subject');
   const teacherId = required(payload.teacherId, 'Teacher');
   const time = required(payload.time, 'Class time');
-  const room = required(payload.room, 'Room');
+  const room = await registeredRoom(client, payload.room);
 
   if (!Array.isArray(payload.days) || !payload.days.length) {
     fail('Select at least one teaching day.');
@@ -251,7 +260,17 @@ export async function saveTeachingAssignment(client, actor, payload) {
     );
   }
 
+  if (existing && !payload.id) fail('This subject already has a teacher. Edit the existing assignment to change it.', 409);
+  if (existing && existing.teacher_id !== teacherId && payload.replaceTeacherId !== existing.teacher_id) {
+    fail('Confirm the current teacher before replacing this assignment.', 409);
+  }
   const id = existing?.id || randomUUID();
+  const schedules = await client.query(
+    'SELECT id, section_id AS "sectionId", teacher_id AS "teacherId", days, time_label AS time, room FROM elms.teaching_assignments WHERE year_id = $1 AND id <> $2',
+    [section.year_id, id]
+  );
+  const conflict = scheduleError({ id, sectionId, teacherId, time, room, days }, schedules.rows);
+  if (conflict) fail(conflict, 409);
 
   if (existing) {
     await client.query(

@@ -13,6 +13,7 @@ import {
   today
 } from '../components/ui.js';
 
+import { timeRange } from '../shared/timetable.js';
 import { gradeSummary } from '../shared/domain.js';
 
 export function modules(ctx) {
@@ -880,6 +881,19 @@ function attendanceRow(data, section, student, date, editable) {
   ];
 }
 
+function timetable(d) {
+  const rows = [];
+  for (const [day, label] of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].entries()) {
+    const slots = d.teachingAssignments.filter(t => t.days.includes(day) &&
+      d.schoolYears.some(y => y.active && y.id === d.classes.find(c => c.id === t.sectionId)?.yearId));
+    slots.sort((a,b) => (timeRange(a.time)?.[0] || '').localeCompare(timeRange(b.time)?.[0] || ''));
+    for (const t of slots) rows.push([label,e(t.time),e(t.room),e(d.classes.find(c => c.id === t.sectionId)?.name),
+      e(d.gradeSubjects.find(s => s.id === t.subjectId)?.name),e(d.users.find(u => u.id === t.teacherId)?.name),
+      button('Edit','school-teaching',t.id,'btn small')]);
+  }
+  return '<section class="panel"><h3>Weekly Timetable</h3>' + button('Assign Teacher','school-teaching') +
+    table(['Day','Time','Room','Section','Subject','Teacher','Actions'],rows) + '</section>';
+}
 export function classes(ctx) {
   const d = ctx.data;
 
@@ -921,7 +935,7 @@ export function classes(ctx) {
 
     return `
       <div class="toolbar">
-        <h2>Classes & attendance</h2>
+        <h2>${d.user.role === 'admin' ? 'Classes &amp; Scheduling' : 'Classes &amp; Attendance'}</h2>
 
         ${d.user.role === 'admin'
           ? button('+ Class', 'class-new', '', 'btn primary')
@@ -937,6 +951,7 @@ export function classes(ctx) {
         view the classes available to them.
       </p>
 
+      ${d.user.role === 'admin' ? timetable(d) : ''}
       ${table(
         [
           'Grade & Section',

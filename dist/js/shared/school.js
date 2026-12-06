@@ -1,3 +1,5 @@
+import { scheduleError } from './timetable.js';
+
 // Academic records are authoritative; legacy `classId` fields are display caches only.
 
 const fail = (ok, message = 'Access denied.', status = 403) => {
@@ -44,6 +46,7 @@ const file = (v) => {
 };
 
 // Upgrades v1 flat class/module/assignment records into the v2 school-year academic schema
+
 export function migrate(db) {
   if (db.schoolVersion === 2) return db;
 
@@ -306,6 +309,7 @@ export function schoolProjection(db, u) {
   );
 
   return {
+    rooms: u.role === 'admin' ? db.rooms || [...new Set([...db.classes,...db.teachingAssignments].map(r => r.room).filter(Boolean))] : [],
     schoolVersion: 2,
     schoolYears: db.schoolYears,
     gradeLevels: db.gradeLevels,
@@ -354,13 +358,25 @@ export function schoolMutate(db, u, action, p) {
   let result;
   const admin = () => fail(u.role === 'admin');
 
+  const section = (sid) => {
+    const row = db.classes.find(item => item.id === sid);
+    fail(row, 'Select an existing section.', 400);
+    return row;
+  };
   const subject = (sid) => {
     const s = db.gradeSubjects.find((s) => s.id === sid);
     fail(s, 'Select a subject offering.', 400);
     return s;
   };
 
-  if (action === 'school.year.save') {
+  if (action === 'school.room.save') {
+    admin();
+    const room = req(p.name,'Room name');
+    db.rooms ||= [...new Set([...db.classes,...db.teachingAssignments].map(r => r.room).filter(Boolean))];
+    fail(!db.rooms.some(name => name.toLowerCase() === room.toLowerCase()), 'This room already exists.', 409);
+    db.rooms.push(room);
+    result = room;
+  } else if (action === 'school.year.save') {
     admin();
     const old = db.schoolYears.find((y) => y.id === p.id);
     const y = {
@@ -446,6 +462,12 @@ export function schoolMutate(db, u, action, p) {
       room: req(p.room, 'Room'),
       days: [...new Set(days)],
     };
+    fail(!old || old.id === p.id, 'This subject already has a teacher. Edit the existing assignment.', 409);
+    fail(!p.id || old?.id === p.id, 'Teaching assignment changed. Reopen it.', 409);
+    fail(!old || old.teacherId === t.teacherId || p.replaceTeacherId === old.teacherId, 'Confirm the current teacher before replacing this assignment.', 409);
+    const conflict = scheduleError(t, db.teachingAssignments.filter(row =>
+      db.classes.some(group => group.id === row.sectionId && group.yearId === c.yearId)));
+    fail(!conflict, conflict, 409);
     old ? Object.assign(old, t) : db.teachingAssignments.push(t);
     result = t.id;
   } else if (action === 'school.enrollment.save') {

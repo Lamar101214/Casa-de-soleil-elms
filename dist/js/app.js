@@ -1,3 +1,4 @@
+import { notifications, readKeys } from './shared/notifications.js';
 import { icon } from './components/icons.js';
     import {
     academicSetup,
@@ -57,7 +58,6 @@ import { icon } from './components/icons.js';
     messages,
     announcements,
     calendarView,
-    teachers,
     audit,
     profile
     } from './views/community.js';
@@ -110,7 +110,7 @@ import { icon } from './components/icons.js';
     messages,
     announcements,
     calendar: calendarView,
-    teachers,
+    teachers: directory,
     users: directory,
     audit,
     profile
@@ -180,6 +180,9 @@ import { icon } from './components/icons.js';
         page: 0,
         filter: '',
         classId: '',
+        directoryGrade: '', directorySubject: '', directoryOrder: 'asc',
+        accountStatus: '',
+        familyTab: 'student',
         directorySearch: '',
         directoryRole: '',
         schoolYear: '',
@@ -273,7 +276,7 @@ import { icon } from './components/icons.js';
     }
 
     window.addEventListener('hashchange', () => {
-    if (!allowAttendanceLeave()) {
+    if (document.querySelector('.student-activity-workspace form[data-submitting="true"]') || !allowAttendanceLeave() || !allowDiscard(document.querySelector('#main #submission-form'))) {
         history.replaceState(null, '', `#${ctx.route || 'classes'}`);
         return;
     }
@@ -284,8 +287,12 @@ import { icon } from './components/icons.js';
     window.scrollTo(0, 0);
     });
 
+    function allowDiscard(form) {
+      return !form?.dataset.unsaved || window.confirm('Leave without saving your changes?');
+    }
+
     function modalBusy() {
-    return !!modal.querySelector('[data-submitting="true"]');
+    return !!document.querySelector('#modal [data-submitting="true"], .student-activity-workspace form[data-submitting="true"]');
     }
 
     function open(title, content, className = '') {
@@ -310,7 +317,7 @@ import { icon } from './components/icons.js';
     }
 
     modal.addEventListener('cancel', event => {
-    if (modalBusy()) event.preventDefault();
+    if (modalBusy() || !allowDiscard(modal.querySelector('form'))) event.preventDefault();
     });
 
     modal.addEventListener('click', event => {
@@ -324,7 +331,7 @@ import { icon } from './components/icons.js';
         event.clientY < rect.top ||
         event.clientY > rect.bottom
     ) {
-        close();
+        if (allowDiscard(modal.querySelector('form'))) close();
     }
     });
 
@@ -468,7 +475,7 @@ import { icon } from './components/icons.js';
     }
 
     ctx.data = next;
-    render();
+    if (!action.startsWith('student.draft.')) render();
 
     if (message) toast(message);
     }
@@ -799,27 +806,12 @@ import { icon } from './components/icons.js';
     `;
   }
 
-  open(
-    assignment.title,
-    `
+  const detailPage = document.querySelector('#main');
+  detailPage.innerHTML = `
+    <article class="student-activity-workspace">
+      <button class="btn" type="button" data-action="work-back">← Back</button>
+      <h2 tabindex="-1">${e(assignment.title)}</h2>
       <style>
-        dialog.student-activity-workspace {
-          box-sizing: border-box;
-          position: fixed;
-          inset: 0;
-          width: 100vw;
-          max-width: none;
-          height: 100dvh;
-          max-height: none;
-          margin: 0;
-          border: 0;
-          border-radius: 0;
-          padding: 0;
-          background: #f7f5ef;
-          color: #34302b;
-          overflow-y: auto;
-        }
-
         .student-activity-workspace .modal-heading {
           position: sticky;
           top: 0;
@@ -1158,13 +1150,12 @@ import { icon } from './components/icons.js';
           ` : ''}
         </aside>
       </div>
-    `,
-    'student-activity-workspace'
-  );
+    </article>`;
+  detailPage.querySelector('h2').focus();
 
   // Switch panels without rebuilding the form.
   // Typed answers and selected attachments remain in the DOM.
-  const tabs = [...modal.querySelectorAll('[data-student-tab]')];
+  const tabs = [...detailPage.querySelectorAll('[data-student-tab]')];
 
   function selectTab(name, focusTab = false) {
     tabs.forEach(tab => {
@@ -1173,7 +1164,7 @@ import { icon } from './components/icons.js';
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
 
-      const panel = modal.querySelector(
+      const panel = detailPage.querySelector(
         `#${tab.getAttribute('aria-controls')}`
       );
 
@@ -1208,18 +1199,18 @@ import { icon } from './components/icons.js';
     });
   });
 
-  modal.querySelector('[data-prepare-answer]')
+  detailPage.querySelector('[data-prepare-answer]')
     .addEventListener('click', () => {
       selectTab('submissions');
 
       const target =
-        modal.querySelector('#submission-form textarea') ||
-        modal.querySelector('#sa-submissions-panel');
+        detailPage.querySelector('#submission-form textarea') ||
+        detailPage.querySelector('#sa-submissions-panel');
 
       target.focus();
     });
 
-  const discardButton = modal.querySelector(
+  const discardButton = detailPage.querySelector(
     '[data-action="student-draft-delete"]'
   );
 
@@ -1300,7 +1291,7 @@ import { icon } from './components/icons.js';
     }
 
     async function draftAction(discard = false) {
-    const formElement = modal.querySelector('#submission-form');
+    const formElement = document.querySelector('#submission-form');
     if (!formElement || formElement.dataset.submitting === 'true') return;
 
     const assignmentId = formElement.elements.assignmentId.value;
@@ -1353,6 +1344,7 @@ import { icon } from './components/icons.js';
         ? `Draft saved ${localDateTime(savedDraft.updatedAt)}.`
         : 'Draft discarded. Previously submitted work is unchanged.';
 
+        if (!formElement.elements.attachment?.files?.length) delete formElement.dataset.unsaved;
         succeeded = true;
     } catch (err) {
         error.textContent = err.status === 409
@@ -1653,6 +1645,7 @@ import { icon } from './components/icons.js';
         );
         }
 
+        delete formElement.dataset.unsaved;
         formElement.elements.gradeDraftRevision.value =
         String(draft.revision);
 
@@ -1745,6 +1738,9 @@ import { icon } from './components/icons.js';
 
   if (user.role === 'student') {
     return `
+      ${field('LRN or Official Student ID', 'learnerReference', user.learnerReference || '', 'text', 'maxlength="40" pattern="[A-Za-z0-9\\-]+"')}
+      ${field('Birth Date', 'birthDate', user.birthDate || '', 'date', 'max="' + today() + '"')}
+      ${field('Gender', 'gender', user.gender || '', 'text', 'maxlength="60"')}
       <p class="muted note">
         Create the account, then open Enrollment to select its school
         year, section and subjects. Class access starts after confirmation.
@@ -1756,6 +1752,7 @@ import { icon } from './components/icons.js';
     return `
       <fieldset>
         <legend class="font-bold mb-2">Linked children</legend>
+        <label class="field">Find a student<input id="child-link-search" type="search" placeholder="Name or username"></label>
 
         ${ctx.data.users
           .filter(item => item.role === 'student')
@@ -1767,7 +1764,7 @@ import { icon } from './components/icons.js';
                 value="${e(student.id)}"
                 ${user.children?.includes(student.id) ? 'checked' : ''}
               >
-              ${e(student.name)}
+              ${e(student.name)} (@${e(student.username)}) ${e(student.learnerReference || '')}
             </label>
           `)
           .join('') || empty('Create a student account first.')}
@@ -1779,6 +1776,12 @@ import { icon } from './components/icons.js';
 }       
     
 
+    function temporaryOptions(role, id) {
+      if (!['student','parent'].includes(role)) return '';
+      return `<label class="task"><input type="checkbox" name="temporary" ${id ? '' : 'checked'}>Require a password change when this new password is first used</label>
+        ${button('Generate Temporary Password','generate-password','','btn small')}
+        <output class="temporary-preview" aria-live="polite"></output>`;
+    }
     function userForm(id, role) {
     const user = ctx.data.users.find(item => item.id === id) || {
         role: role || 'teacher',
@@ -1801,9 +1804,9 @@ import { icon } from './components/icons.js';
                 value, value[0].toUpperCase() + value.slice(1)
             ]),
             user.role,
-            user.id ? 'disabled' : 'data-action="user-role-change"'
+            user.id || role ? 'disabled' : 'data-action="user-role-change"'
             ) +
-            (user.id ? hidden('role', user.role) : '') +
+            (user.id || role ? hidden('role', user.role) : '') +
             `<div id="role-fields">${roleFields(user)}</div>` +
             field(
             user.id ? 'New password (leave blank to keep)' : 'Password',
@@ -1813,7 +1816,7 @@ import { icon } from './components/icons.js';
             `<label class="task">
             <input name="active" type="checkbox" ${user.active ? 'checked' : ''}>
             Account active
-            </label>`
+            </label><div id="temporary-options">${temporaryOptions(user.role,user.id)}</div>`
         );
 
     modal.classList.add('account-drawer');
@@ -2060,9 +2063,42 @@ function download(value) {
         case 'attendance-reset':
             resetAttendanceChanges();
             break;
-        case 'close':
-            close();
+        case 'work-back':
+            if (allowDiscard(document.querySelector('#submission-form'))) render();
             break;
+        case 'close':
+            if (allowDiscard(modal.querySelector('form'))) close();
+            break;
+        case 'about-elms':
+            document.getElementById('about-elms')?.scrollIntoView({ block: 'center' });
+            break;
+        case 'notifications': {
+            const seen = readKeys(ctx.data.user.id);
+            const notices = notifications(ctx.data);
+            open('Notifications', notices.map(item => `<button class="update-row" data-action="read-notice" data-id="${e(item.key)}"><span><strong>${e(item.label)}</strong> · ${seen.has(item.key) ? 'Read' : 'Unread'}<small>${e(item.detail)}</small></span></button>`).join('') || empty('No notifications yet.'));
+            break;
+        }
+        case 'read-notice': {
+            const notices = notifications(ctx.data);
+            const item = notices.find(row => row.key === id);
+            if (!item) break;
+            const seen = readKeys(ctx.data.user.id);
+            seen.add(id);
+            localStorage.setItem('casa-notices/' + ctx.data.user.id, JSON.stringify(notices.filter(row => seen.has(row.key)).map(row => row.key)));
+            close();
+            navigate(item.route);
+            break;
+        }
+        case 'generate-password': {
+            const form = element.closest('form');
+            const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+            const generated = Array.from(crypto.getRandomValues(new Uint8Array(20)), n => alphabet[n % alphabet.length]).join('');
+            form.elements.password.value = generated;
+            form.elements.temporary.checked = true;
+            form.querySelector('.temporary-preview').textContent = generated;
+            form.dataset.unsaved = 'true';
+            break;
+        }
         case 'login-choice':
             loginChoice();
             break;
@@ -2465,8 +2501,20 @@ function download(value) {
         case 'teacher-new':
             userForm(null, 'teacher');
             break;
+        case 'sidebar-width':
+            element.setAttribute('aria-pressed',String(document.body.classList.toggle('qa-compact')));
+            break;
+        case 'setup-tab':
+            ctx.setupTab = id;
+            render();
+            break;
+        case 'family-tab':
+            ctx.familyTab = id;
+            ctx.page = 0;
+            render();
+            break;
         case 'user-new':
-            userForm();
+            userForm(null, ['student', 'parent', 'teacher'].includes(id) ? id : undefined);
             break;
         case 'user-edit':
             userForm(id);
@@ -2534,7 +2582,20 @@ function download(value) {
             ctx.gradeQuarter = element.value;
             render();
             break;
+        case 'directory-grade':
+        case 'directory-subject':
+        case 'directory-order':
+            ctx[element.name] = element.value;
+            ctx.page = 0;
+            render();
+            break;
+        case 'account-status':
+            ctx.accountStatus = element.value;
+            ctx.page = 0;
+            render();
+            break;
         case 'directory-role':
+            ctx.page = 0;
             ctx.directoryRole = element.value;
             render();
             break;
@@ -2577,6 +2638,7 @@ function download(value) {
             }, 'Task updated.');
             break;
         case 'user-role-change':
+            document.querySelector('#temporary-options').innerHTML = temporaryOptions(element.value, false);
             document.querySelector('#role-fields').innerHTML =
             roleFields({ role: element.value });
             break;
@@ -2591,13 +2653,23 @@ function download(value) {
     const element = event.target;
     if (!(element instanceof Element)) return;
 
+    if (element.id === 'child-link-search') {
+      const query = element.value.trim().toLowerCase();
+      for (const label of element.closest('fieldset').querySelectorAll('.task')) {
+        label.hidden = !label.textContent.toLowerCase().includes(query);
+      }
+      return;
+    }
+    const editor = element.closest('form');
+    if (editor && !['attendance-form', 'login-form'].includes(editor.id)) editor.dataset.unsaved = 'true';
+
     if (element.matches('#attendance-form [data-attendance-remarks]')) {
         markAttendanceDirty();
         return;
     }
 
     if (element.closest('#submission-form') && element.name === 'text') {
-        const status = modal.querySelector('#draft-status');
+        const status = document.querySelector('#draft-status');
         if (status) {
         status.textContent = 'Unsaved changes. Select Save Draft to keep them.';
         }
@@ -2625,6 +2697,7 @@ function download(value) {
     const position = element.selectionStart;
     const id = element.id;
 
+    if (property === 'directorySearch') ctx.page = 0;
     ctx[property] = element.value;
     render();
 
@@ -2713,6 +2786,18 @@ function download(value) {
     // Read values before disabling controls.
     const formData = new FormData(formElement);
     const payload = Object.fromEntries(formData);
+    if (id === 'user-form' && payload.role === 'parent' && !payload.id) {
+        const matches = ctx.data.users.filter(user => user.role === 'parent' &&
+            user.name.trim().toLowerCase() === String(payload.name || '').trim().toLowerCase());
+        if (matches.length && !window.confirm('Parent account already found: ' + matches.map(u => u.username).join(', ') +
+            '. Cancel and edit the existing parent to link another child. Continue only if this is a different person.')) return;
+    }
+    const confirmation = id === 'grade-form' ? 'Publish this score and feedback to the learner and their linked family?' :
+        id === 'submission-form' ? 'Submit this version of your work to your teacher?' :
+        id === 'user-form' && payload.id && !formData.has('active') ? 'Save this account as inactive?' :
+        payload.schoolAction === 'school.quiz.submit' ? 'Finish this attempt and submit your answers?' :
+        payload.schoolAction === 'school.weights.save' ? 'Apply these grading weights to school grade calculations?' : '';
+    if (confirmation && !window.confirm(confirmation)) return;
     const schoolForm = id === 'school-form';
     const submitButton = formElement.querySelector('[type=submit]');
 
@@ -2734,7 +2819,7 @@ function download(value) {
         ctx.data = await api.login(
             payload.username,
             payload.password,
-            loginRole
+            loginRole, payload.newPassword
         );
 
         resetSessionView();
@@ -2801,6 +2886,10 @@ if (
         close();
         }
     } catch (err) {
+        if (id === 'login-form' && err.status === 428 && !formElement.elements.newPassword) {
+          error.insertAdjacentHTML('beforebegin', field('Choose Your Own Password', 'newPassword', '', 'password', 'minlength="12" maxlength="256" autocomplete="new-password" required'));
+          formElement.elements.newPassword.focus();
+        }
         if (error?.isConnected) {
         error.textContent = err.message;
         } else {
@@ -2821,7 +2910,7 @@ if (
     function editingPage() {
     return (
         attendanceHasChanges() ||
-        attendanceSaving() ||
+        attendanceSaving() || document.querySelector('.student-activity-workspace') ||
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(
         document.activeElement?.tagName
         )
@@ -2829,7 +2918,7 @@ if (
     }
 
     window.addEventListener('beforeunload', event => {
-    if (attendanceHasChanges() || attendanceSaving()) {
+    if (document.querySelector('form[data-unsaved]') || attendanceHasChanges() || attendanceSaving()) {
         event.preventDefault();
         event.returnValue = '';
     }

@@ -54,7 +54,7 @@ function authenticatedUser(db, identity) {
 }
 
 function publicUser(user) {
-  const { passwordHash, demoPassword, ...safe } = user;
+  const { passwordHash, demoPassword, learnerReference, birthDate, gender, mustChangePassword, ...safe } = user;
   return safe;
 }
 
@@ -544,6 +544,12 @@ function legacyMutate(db, identity, action, payload = {}) {
           : {})
       };
 
+      if (role === 'student' && Object.hasOwn(p,'learnerReference')) {
+        const ref = text(p.learnerReference);
+        check(!ref || /^[A-Za-z0-9-]{1,40}$/.test(ref), 'Enter a valid learner ID.', 400);
+        check(!ref || !db.users.some(row => row.id !== account.id && row.learnerReference?.toLowerCase() === ref.toLowerCase()), 'A student already uses this learner ID.', 409);
+        Object.assign(account, {learnerReference:ref, birthDate:text(p.birthDate), gender:text(p.gender)});
+      }
       if (existing) {
         Object.assign(existing, account);
       } else {
@@ -830,6 +836,12 @@ export function project(db, identity) {
       : item
   );
 
+  if (user.role === 'admin') {
+    for (const row of result.users.filter(row => row.role === 'student')) {
+      const source = db.users.find(item => item.id === row.id);
+      Object.assign(row, { learnerReference:source.learnerReference, birthDate:source.birthDate, gender:source.gender });
+    }
+  }
   const teacherIds = new Set(
     academic.teachingAssignments.map(item => item.teacherId)
   );

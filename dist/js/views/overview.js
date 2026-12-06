@@ -6,7 +6,7 @@ import {
   today,
   calendar,
   empty,
-  select
+  select, pagination
 } from '../components/ui.js';
 
 import { icon } from '../components/icons.js';
@@ -17,7 +17,7 @@ const link = (text, href, cls = 'text-link') =>
 const heading = (title, caption, action = '') => `
   <div class="page-intro">
     <div>
-      <p class="eyebrow">A LITTLE CLARITY, EVERY DAY</p>
+
       <h2>${title}</h2>
       <p>${caption}</p>
     </div>
@@ -138,6 +138,42 @@ function studentAnnouncements(d) {
     body,
     link('View all', 'announcements')
   );
+}
+
+function workDeadlines(work,submitted) {
+    return work.flatMap(a => {
+      const submission = submitted.find(row => row.assignmentId === a.id);
+      const revision = submission?.revisionRequest?.status === 'requested';
+      if (submission && !revision) return [];
+      const due = revision ? submission.revisionRequest.dueAt : a.due;
+      return [{ title: a.title, due, label: revision ? 'Revision requested' : Date.parse(due) < Date.now() ? 'Overdue' : 'Upcoming' }];
+    }).sort((a,b) => Date.parse(a.due) - Date.parse(b.due));
+}
+
+function progressByQuarter(d) {
+  const complete = new Set(d.progress.filter(p => p.studentId === d.user.id).map(p => p.moduleId));
+  const work = new Map(d.submissions.filter(s => s.studentId === d.user.id).map(s => [s.assignmentId,s]));
+  const rows = [];
+  for (const subject of d.gradeSubjects) {
+    for (let quarter = 1; quarter <= 4; quarter++) {
+      const matches = item => item.subjectId === subject.id && Number(item.quarter) === quarter;
+      const lessons = d.modules.filter(matches);
+      const activities = d.assignments.filter(matches);
+      if (!lessons.length && !activities.length) continue;
+      const submitted = activities.map(a => work.get(a.id)).filter(Boolean);
+      const revisions = submitted.filter(s => s.revisionRequest?.status === 'requested').length;
+      rows.push([e(subject.name),String(quarter),lessons.filter(l => complete.has(l.id)).length + ' / ' + lessons.length,
+        submitted.length,submitted.filter(s => s.score != null && s.revisionRequest?.status !== 'requested').length,
+        activities.length - submitted.length + revisions]);
+    }
+  }
+  return panel('My Subject Progress','Submitted includes work that has already been graded.',
+    rows.length ? table(['Subject','Quarter','Lessons completed','Submitted','Graded','Still to do'],rows) : empty('Progress appears when your school publishes lessons or activities.'));
+}
+
+function deadlinePanel(work,submitted) {
+  return panel('Upcoming Work and Revisions', '',
+            workDeadlines(work,submitted).slice(0, 6).map(item => `<p><strong>${e(item.title)}</strong> · ${e(item.label)} · ${fmt(item.due)}</p>`).join('') || empty('No pending work for this learner.'));
 }
 
 export function overview(ctx) {
@@ -318,7 +354,9 @@ export function overview(ctx) {
     const sid = child?.id;
 
     const work = d.assignments.filter(
-      a => a.classId === child?.classId
+      a => a.classId === child?.classId && d.enrollments.some(en =>
+        en.studentId === sid && en.sectionId === a.classId && en.status === 'confirmed' &&
+        d.subjectEnrollments.some(se => se.enrollmentId === en.id && se.subjectId === a.subjectId))
     );
 
     const submitted = d.submissions.filter(
@@ -391,6 +429,7 @@ export function overview(ctx) {
 
       <div class="overview-columns">
         <div>
+          ${deadlinePanel(work,submitted)}
           ${panel(
             'Latest feedback',
             'Celebrate progress, together.',
@@ -469,6 +508,8 @@ export function overview(ctx) {
 + (role === 'student'
   ? `<div style="margin-bottom: 24px;">
        ${studentAnnouncements(d)}
+       ${deadlinePanel(d.assignments,own)}
+       ${progressByQuarter(d)}
      </div>`
   : '')
 + `
@@ -722,20 +763,36 @@ export function directory(ctx) {
   const d = ctx.data;
   const studentsPage = ctx.route === 'students';
   const q = (ctx.directorySearch || '').toLowerCase();
-  const role = ctx.directoryRole || '';
+  const teachersPage = ctx.route === 'teachers';
+  const role = studentsPage ? (ctx.familyTab === 'parent' ? 'parent' : 'student') :
+    teachersPage ? 'teacher' : ctx.directoryRole || '';
 
-  const people = d.users.filter(u =>
+  function matchesTeachingFilters(user) {
+    if (!ctx.directoryGrade && !ctx.directorySubject) return true;
+    if (teachersPage) return d.teachingAssignments.some(t => t.teacherId === user.id &&
+      (!ctx.directoryGrade || d.classes.find(c => c.id === t.sectionId)?.gradeId === ctx.directoryGrade) &&
+      (!ctx.directorySubject || t.subjectId === ctx.directorySubject));
+    if (!studentsPage) return true;
+    const ids = user.role === 'parent' ? user.children || [] : [user.id];
+    return d.enrollments.some(en => ids.includes(en.studentId) && en.status === 'confirmed' &&
+      (!ctx.directoryGrade || en.gradeId === ctx.directoryGrade) &&
+      (!ctx.directorySubject || d.subjectEnrollments.some(se => se.enrollmentId === en.id && se.subjectId === ctx.directorySubject)));
+  }
+  const people = d.users.filter(u => matchesTeachingFilters(u) &&
     (!studentsPage || ['student', 'parent'].includes(u.role)) &&
     (!role || u.role === role) &&
-    `${u.name} ${u.username}`.toLowerCase().includes(q)
-  );
+    (!ctx.accountStatus || (u.active ? 'active' : 'inactive') === ctx.accountStatus) &&
+    `${u.name} ${u.username} ${u.id} ${u.learnerReference || ''}`.toLowerCase().includes(q)
+  ).sort((a,b) => a.name.localeCompare(b.name) * (ctx.directoryOrder === 'desc' ? -1 : 1));
 
+  const page = Math.min(ctx.page || 0, Math.max(0, Math.ceil(people.length / 10) - 1));
+  const addLabel = studentsPage ? (role === 'parent' ? 'Add Parent' : 'Add Student') : teachersPage ? 'Add Teacher' : 'Add Account';
   return heading(
-    studentsPage ? 'Students & families' : 'School accounts',
+    studentsPage ? 'Students & Parents' : teachersPage ? 'Teachers' : 'School Accounts',
     studentsPage
       ? 'Keep every learner connected to their class and family.'
       : 'Manage access for your school community.',
-    button('Add account', 'user-new', '', 'btn primary')
+    button(addLabel, 'user-new', studentsPage || teachersPage ? role : '', 'btn primary')
   ) + `
     <section class="panel">
       <div class="directory-toolbar">
@@ -749,7 +806,11 @@ export function directory(ctx) {
           >
         </label>
 
-        ${select(
+        ${(studentsPage || teachersPage) ? select('Grade Level','directoryGrade',[['','All grades'],...(d.gradeLevels || []).map(g => [g.id,g.name])],ctx.directoryGrade,'data-action="directory-grade"') + select('Subject','directorySubject',[['','All subjects'],...(d.gradeSubjects || []).map(s => [s.id,s.name + ' · ' + (d.gradeLevels.find(g => g.id === s.gradeId)?.name || '') + ' · ' + (d.schoolYears.find(y => y.id === s.yearId)?.name || '')])],ctx.directorySubject,'data-action="directory-subject"') : ''}
+        ${select('Name order','directoryOrder',[['asc','A to Z'],['desc','Z to A']],ctx.directoryOrder,'data-action="directory-order"')}
+        ${select('Account Status', 'accountStatus', [['', 'All statuses'], ['active', 'Active'], ['inactive', 'Inactive']], ctx.accountStatus, 'data-action="account-status"')}
+        ${studentsPage ? '<nav class="qa-tabs" aria-label="Account type">' + ['student', 'parent'].map(r =>
+          button(r === 'student' ? 'Students' : 'Parents', 'family-tab', r, role === r ? 'btn primary' : 'btn')).join('') + '</nav>' : teachersPage ? '' : select(
           'Role',
           'directoryRole',
           [
@@ -769,8 +830,8 @@ export function directory(ctx) {
       </div>
 
       ${table(
-        ['Person', 'Role', 'Class / linked children', 'Status', ''],
-        people.map(u => [
+        ['Person', 'Role', 'Class / linked children', 'Account Status', ...(studentsPage && role === 'student' ? ['Enrollment Status'] : []), 'Actions'],
+        people.slice(page * 10, page * 10 + 10).map(u => [
           `
             <div class="person-cell">
               <span class="avatar small">
@@ -797,11 +858,12 @@ export function directory(ctx) {
               ${u.active ? 'Active' : 'Inactive'}
             </span>
           `,
+          ...(studentsPage && role === 'student' ? [e((d.enrollments || []).find(en => en.studentId === u.id && en.yearId === d.schoolYears?.find(y => y.active)?.id && en.status !== 'withdrawn')?.status || 'No current enrollment')] : []),
           button('View & edit', 'user-edit', u.id, 'btn small')
         ])
       )}
 
-      <p class="result-count">${people.length} accounts</p>
+      <p class="result-count">${people.length} accounts</p>${pagination(page, people.length, 10)}
     </section>
   `;
 }

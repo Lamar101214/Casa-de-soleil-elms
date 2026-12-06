@@ -134,11 +134,12 @@ async init() {
     return data;
   }
 
-  async login(username, password, role) {
+  async login(username, password, role, newPassword) {
     if (this.mode === 'server') {
       const response = await this.request('login', {
         username,
         password,
+        newPassword,
         role
       });
 
@@ -166,6 +167,13 @@ async init() {
       );
     }
 
+    if (user.mustChangePassword) {
+      if (!newPassword) throw Object.assign(new Error('Choose your own password to finish signing in.'), {status:428});
+      if (newPassword === password || newPassword.length < 12 || newPassword.length > 256) throw new Error('Choose a different password with 12–256 characters.');
+      user.demoPassword = newPassword;
+      user.mustChangePassword = false;
+      localStorage.setItem(DATABASE_KEY, JSON.stringify(db));
+    }
     const state = project(db, user);
 
     sessionStorage.setItem(SESSION_KEY, user.id);
@@ -237,6 +245,7 @@ async init() {
 
       if (account) {
         account.demoPassword = payload.password;
+        account.mustChangePassword = ['parent','student'].includes(account.role) && (payload.temporary === 'on' || payload.temporary === true);
       }
     }
 

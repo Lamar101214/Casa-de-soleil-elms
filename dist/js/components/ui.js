@@ -1,3 +1,4 @@
+import { notifications, readKeys } from '../shared/notifications.js';
 import { enrollmentBanner } from '../views/school.js';
 import { icon } from './icons.js';
 import { assets } from '../assets.js';
@@ -47,7 +48,7 @@ export const select = (label, name, items, value = '', extra = '') =>
 
 export const table = (heads, rows) =>
   `<div class="table-scroll"><table><thead><tr>${heads
-    .map((h) => `<th scope="col">${h}</th>`)
+    .map((h) => `<th scope="col">${h || 'Actions'}</th>`)
     .join('')}</tr></thead><tbody>${
     rows.length
       ? rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')
@@ -77,11 +78,11 @@ export const status = (a, s) =>
 
 export const badge = (s) =>
   `<span class="badge ${
-    ['Graded', 'Submitted', 'present'].includes(s)
+    ['Graded', 'Submitted', 'Active', 'Completed', 'present'].includes(s)
       ? 'success'
-      : ['Overdue', 'Late Submission', 'absent'].includes(s)
+      : ['Overdue', 'Inactive', 'Late Submission', 'absent'].includes(s)
       ? 'danger'
-      : ''
+      : s === 'Pending' ? 'qa-pending' : 'qa-info'
   }">${e(s)}</span>`;
 
 export const downloadButton = (file, kind, id) =>
@@ -107,68 +108,70 @@ export const titles = {
 
 export const menus = {
   student: [
-    ['dashboard', 'My day', 'dashboard'],
-    ['subjects', 'My subjects', 'modules'],
-    ['modules', 'Learning library', 'modules'],
+    ['dashboard', 'My Day', 'dashboard'],
+    ['subjects', 'My Subjects', 'modules'],
+    ['modules', 'Learning Library', 'modules'],
     ['assignments', 'Assignments', 'assignments'],
-    ['grades', 'My progress', 'grades'],
+    ['grades', 'My Progress', 'grades'],
     ['calendar', 'Calendar', 'calendar'],
-    ['announcements', 'School updates', 'announcements'],
+    ['announcements', 'School Updates', 'announcements'],
     ['messages', 'Messages', 'messages'],
   ],
   teacher: [
     ['dashboard', 'Overview', 'dashboard'],
-    ['releases', 'Activity releases', 'assignments'],
-    ['classes', 'My classes', 'classes'],
-    ['modules', 'Learning materials', 'modules'],
+    ['releases', 'Activity Releases', 'assignments'],
+    ['classes', 'My Classes', 'classes'],
+    ['modules', 'Learning Materials', 'modules'],
     ['assignments', 'Assignments', 'assignments'],
     ['grades', 'Gradebook', 'grades'],
     ['calendar', 'Calendar', 'calendar'],
-    ['announcements', 'School updates', 'announcements'],
+    ['announcements', 'School Updates', 'announcements'],
     ['messages', 'Messages', 'messages'],
   ],
   parent: [
-    ['dashboard', 'My child', 'dashboard'],
-    ['grades', 'Progress & feedback', 'grades'],
+    ['dashboard', 'My Child', 'dashboard'],
+    ['grades', 'Progress & Feedback', 'grades'],
     ['calendar', 'Calendar', 'calendar'],
-    ['announcements', 'School updates', 'announcements'],
+    ['announcements', 'School Updates', 'announcements'],
     ['messages', 'Messages', 'messages'],
   ],
   admin: [
     ['dashboard', 'Overview', 'dashboard'],
-    ['setup', 'Academic setup', 'classes'],
+    ['setup', 'Academic Setup', 'classes'],
     ['enrollment', 'Enrollment', 'users'],
-    ['curriculum', 'Curriculum library', 'modules'],
-    ['releases', 'Class releases', 'assignments'],
-    ['students', 'Students & parents', 'users'],
+    ['curriculum', 'Curriculum Library', 'modules'],
+    ['releases', 'Class Releases', 'assignments'],
+    ['students', 'Students & Parents', 'users'],
     ['teachers', 'Teachers', 'teachers'],
-    ['classes', 'Classes', 'classes'],
+    ['classes', 'Classes & Scheduling', 'classes'],
     ['announcements', 'Announcements', 'announcements'],
     ['calendar', 'Calendar', 'calendar'],
     ['messages', 'Messages', 'messages'],
     ['moderation', 'Moderation', 'check'],
     ['reports', 'Reports', 'reports'],
-    ['users', 'All accounts', 'users'],
-    ['audit', 'Activity log', 'audit'],
-    ['settings', 'Backup & settings', 'settings'],
+    ['users', 'All Accounts', 'users'],
+    ['audit', 'Activity Log', 'audit'],
+    ['settings', 'Backup & Settings', 'settings'],
   ],
 };
 
 Object.assign(titles, {
   dashboard: 'Overview',
-  students: 'Students & parents',
-  settings: 'Backup & settings',
+  students: 'Students & Parents',
+  settings: 'Backup & Settings',
   reports: 'Reports',
   moderation: 'Moderation',
   grades: 'Progress & grades',
-  modules: 'Learning library',
-  users: 'All accounts',
+  modules: 'Learning Library',
+  users: 'All Accounts',
 });
 
 // Renders the authenticated app shell (sidebar navigation, topbar, main outlet, and footer)
 export function shell(ctx, content) {
   const d = ctx.data;
   const r = d.user.role;
+  const seen = readKeys(d.user.id);
+  const unread = notifications(d).filter(item => !seen.has(item.key)).length;
   const label = menus[r].find((m) => m[0] === ctx.route)?.[1] || titles[ctx.route];
 
   return `
@@ -183,7 +186,7 @@ export function shell(ctx, content) {
         ${menus[r]
           .map(
             ([route, title, ic]) =>
-              `<a class="nav-item ${ctx.route === route ? 'active' : ''}" href="#${route}" ${
+              `<a title="${e(title)}" aria-label="${e(title)}" class="nav-item ${ctx.route === route ? 'active' : ''}" href="#${route}" ${
                 ctx.route === route ? 'aria-current="page"' : ''
               }>${icon(ic)}<span>${title}</span></a>`
           )
@@ -201,6 +204,7 @@ export function shell(ctx, content) {
     <div class="workspace">
       <header class="topbar">
         <button class="mobile-menu" data-action="menu" aria-label="Toggle navigation">☰</button>
+        <button class="qa-sidebar-toggle" data-action="sidebar-width" title="Toggle sidebar width" aria-label="Toggle sidebar width" aria-pressed="${typeof document !== 'undefined' && document.body.classList.contains('qa-compact')}">☰</button>
         <div class="breadcrumb"><span>Your workspace</span><h1>${label}</h1></div>
         <div class="header-actions">
           <span class="header-date">${new Date().toLocaleDateString('en-PH', {
@@ -208,7 +212,7 @@ export function shell(ctx, content) {
             month: 'short',
             day: 'numeric',
           })}</span>
-          <a class="top-icon" href="#announcements" aria-label="School announcements">${icon('announcements')}</a>
+          <button type="button" class="top-icon qa-notice" data-action="notifications" title="Notifications" aria-label="Notifications, ${unread} unread">${icon('bell')}${unread ? '<sup>'+unread+'</sup>' : ''}</button>
           <button data-action="profile-menu" class="profile-button" aria-label="Open profile menu">
             <span class="avatar">${e(d.user.name.charAt(0))}</span>
           </button>

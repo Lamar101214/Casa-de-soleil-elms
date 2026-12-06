@@ -2607,3 +2607,26 @@ dialog.role-dialog {
 .portal-admin svg { width: 17px; height: 17px; }
 .portal-card:hover, .portal-admin:hover { background: #faf6f7; }
 .role-dialog button:focus-visible { outline: 2px solid #692e40; outline-offset: 2px; }
+
+.qa-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0 1.1rem; }
+.portal-welcome { max-width:55rem; margin:auto; padding:1.4rem clamp(1rem,4vw,3rem); text-align:center; }
+.portal-welcome h2 { margin:0 0 .5rem; font-size:clamp(1.5rem,3vw,2.25rem); }
+.portal-welcome p { margin:0 auto 1rem; max-width:60ch; }
+.landing .hero-banner { width:100%; height:auto; max-height:32vh; object-fit:cover; }
+.school-days label { border:1px solid #c7b9b9; border-radius:8px; padding:.4rem .6rem; }
+.school-days label:has(:checked) { color:#532638; background:#f5e8ea; }
+.task[hidden] { display:none; }
+.student-activity-workspace { min-width:0; }
+.student-activity-workspace > h2 { margin:1rem 0; }
+.qa-notice { position:relative; }
+.qa-notice sup { position:absolute; right:-.3rem; top:-.25rem; background:#702e41; color:white; padding:.1rem .35rem; border-radius:1rem; font-size:.65rem; line-height:1.2; }
+.qa-sidebar-toggle { display:none; }
+.badge.qa-info { background:#e8eff9; color:#244e79; }
+.badge.qa-pending { background:#fff1c7; color:#644800; }
+@media(min-width:900px) {
+  .qa-sidebar-toggle { display:inline-block; padding:.5rem; }
+  body.qa-compact { --sidebar:76px; }
+  .qa-compact .sidebar { padding:0 .5rem; }
+  .qa-compact .sidebar :is(.brand span,.nav-item span,.portal-label,.sidebar-person > span,.help span) { display:none; }
+  .qa-compact .sidebar :is(.brand,.nav-item,.sidebar-person) { justify-content:center; }
+}

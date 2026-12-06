@@ -515,6 +515,15 @@ export async function loadState(userId) {
     // Existing domain logic decides what this account may see.
     const state = project(db, { id: userId });
 
+    if (state.user.role === 'admin') {
+      state.rooms = (await client.query('SELECT name FROM elms.rooms ORDER BY name')).rows.map(row => row.name);
+      const profiles = await client.query("SELECT id, learner_reference, birth_date::text, gender FROM elms.users WHERE role='student'");
+      const byId = new Map(profiles.rows.map(record => [record.id, record]));
+      for (const user of state.users) {
+        const record = byId.get(user.id);
+        if (record) Object.assign(user, { learnerReference: record.learner_reference, birthDate: record.birth_date, gender: record.gender });
+      }
+    }
     state.gradingConfigured = gradingConfigured;
 
     await client.query('COMMIT');

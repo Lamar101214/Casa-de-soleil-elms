@@ -275,6 +275,7 @@ export function createApp({
         const session = await login({
           username: payload.username,
           password: payload.password,
+          newPassword: payload.newPassword,
           role: payload.role,
 
           // Do not trust arbitrary forwarded IP headers.

@@ -14,6 +14,7 @@ import {runMessageAction} from './message-actions.js';
 import {runPersonalAction} from './personal-actions.js';
 
 export const supportedActions = [
+  'school.room.save',
   'school.year.save',
   'school.grade.save',
   'school.subject.save',
@@ -224,6 +225,13 @@ export async function runAction(userId, action, payload = {}) {
 
     switch (action) {
       
+      case 'school.room.save': {
+        const room = requiredText(payload.name, 'Room name');
+        await client.query('INSERT INTO elms.rooms(name) VALUES ($1)', [room]);
+        targetId = room;
+        details = {name: room};
+        break;
+      }
       case 'task.save':
       case 'task.delete':
       case 'module.complete': {

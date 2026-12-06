@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 import { pool } from './database.js';
 
 const TABLES = [
+  'rooms',
   'grade_levels',
   'quarters',
   'school_years',
@@ -101,7 +102,7 @@ export function verifyBackup(archive) {
   if (
     !archive ||
     archive.format !== 'casa-postgres-backup' ||
-    archive.version !== 1 ||
+    ![1, 2].includes(archive.version) ||
     archive.schema !== 'elms'
   ) {
     fail('Unsupported backup format.');
@@ -124,11 +125,12 @@ export function verifyBackup(archive) {
     fail('Invalid backup tables.');
   }
 
+  const inventory = archive.version === 1 ? TABLES.filter(name => name !== 'rooms') : TABLES;
   const names = Object.keys(archive.tables);
 
   if (
-    names.length !== TABLES.length ||
-    TABLES.some(
+    names.length !== inventory.length ||
+    inventory.some(
       name => !Array.isArray(archive.tables[name])
     )
   ) {
@@ -137,7 +139,7 @@ export function verifyBackup(archive) {
     );
   }
 
-  for (const name of TABLES) {
+  for (const name of inventory) {
     const rows = archive.tables[name];
 
     if (
@@ -202,8 +204,8 @@ export function verifyBackup(archive) {
   }
 
   return {
-    tables: TABLES.length,
-    rows: TABLES.reduce(
+    tables: inventory.length,
+    rows: inventory.reduce(
       (total, name) => total + archive.tables[name].length,
       0
     ),
@@ -400,7 +402,7 @@ export async function createBackup(userId) {
 
     const content = {
       format: 'casa-postgres-backup',
-      version: 1,
+      version: 2,
       schema: 'elms',
       exportedAt: new Date().toISOString(),
       excludedTables: EXCLUDED,

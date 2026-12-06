@@ -7,6 +7,7 @@ export function home() {
         ${img('2:3', 'imgLogoSmall', 'landing-logo', 'Casa De Soleil crest')}
         <h1>Casa De Soleil Child Development Center</h1>
         <nav aria-label="School information">
+          <button data-action="about-elms">About eLMS</button>
           <button data-action="contact">Contact us</button>
           <button data-action="faq">FAQ</button>
           <button class="landing-login" data-action="login-choice">
@@ -16,22 +17,27 @@ export function home() {
       </header>
       <main id="main">
         ${img('2:3', 'imgBanner1', 'hero-banner', 'New ways to learn for Soleilians!')}
+        <section class="portal-welcome" id="about-elms">
+          <h2>Casa De Soleil Learning Portal</h2>
+          <p>Students can open lessons and submit activities. Teachers manage classwork and feedback, and families can follow their child’s progress.</p>
+          <button type="button" class="btn primary" data-action="login-choice">Access Learning Portal</button>
+        </section>
         <section class="features">
           ${img('2:3', 'imgKidsBanner', 'kids-background')}
           <article>
             <h2>Flexible Study<br>Guides</h2>
             <div class="feature-image">${img('2:3', 'imgBookLogo', 'book')}</div>
-            <p>Learners can replay video guides, check previous topics, or prepare early for upcoming material on any device.</p>
+            <p>Read lessons by subject and quarter and mark the ones you have completed.</p>
           </article>
           <article>
             <h2>Engaging Tasks &amp;<br>Tests</h2>
             <div class="feature-image">${img('2:3', 'imgHpageLogo2', 'tasks')}</div>
-            <p>Check understanding instantly using dynamic polls, quick checks, discussions, and class exercises.</p>
+            <p>Open activities, complete quizzes, and review feedback from your teacher.</p>
           </article>
           <article>
-            <h2>Automated<br>Roll Call</h2>
+            <h2>Class<br>Attendance</h2>
             <div class="feature-image">${img('2:3', 'imgHpageLogo3', 'roll')}</div>
-            <p>Log daily presence effortlessly, whether learners join on schedule, show up late, or complete tasks offline.</p>
+            <p>Teachers record daily attendance for their assigned classes.</p>
           </article>
         </section>
       </main>
