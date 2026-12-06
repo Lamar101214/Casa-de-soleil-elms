@@ -2567,3 +2567,43 @@ dialog::backdrop {
     padding: 1rem;
   }
 }
+dialog.role-dialog {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  background: white;
+  color: #292326;
+  border: 1px solid #ded8d9;
+  border-radius: 18px;
+  text-align: left;
+  font: 400 1rem/1.45 Inter, Arial, sans-serif;
+}
+.role-dialog h2 { margin: 0 2.5rem .7rem 0; font: 650 1.25rem/1.35 Inter, Arial, sans-serif; }
+.role-dialog .close { top: .65rem; right: .7rem; width: 40px; height: 40px; color: #5b5154; }
+.portal-intro { margin: 0 0 1rem; color: #645c5e; }
+.portal-options { display: grid; gap: .7rem; }
+.portal-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .85rem;
+  width: 100%;
+  padding: .9rem;
+  border: 1px solid #ded8d9;
+  border-radius: 12px;
+  background: white;
+  color: inherit;
+  text-align: left;
+}
+.portal-card strong, .portal-card small { display: block; }
+.portal-card small { margin-top: .25rem; color: #655d60; font-size: .875rem; }
+.portal-symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #f5eeee; color: #692e40; }
+.portal-symbol svg { width: 23px; height: 23px; }
+.portal-arrow { color: #692e40; font-size: 1.4rem; }
+.portal-admin { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; margin-top: 1.25rem; padding: 1rem 0 .2rem; border-top: 1px solid #e5dfe1; color: #692e40; font-weight: 600; background: white; }
+.portal-admin svg { width: 17px; height: 17px; }
+.portal-card:hover, .portal-admin:hover { background: #faf6f7; }
+.role-dialog button:focus-visible { outline: 2px solid #692e40; outline-offset: 2px; }

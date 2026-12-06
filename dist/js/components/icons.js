@@ -1,4 +1,6 @@
 const paths = {
+  studentCap: 'M2 9l10-5 10 5-10 5z M6 11v5c4 3 8 3 12 0v-5 M22 9v6',
+  portalShield: 'M12 2l8 4v6c0 4-3 7-8 10-5-3-8-6-8-10V6z M8.5 11.5l2.5 2.5 4.5-5',
   dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   users:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',

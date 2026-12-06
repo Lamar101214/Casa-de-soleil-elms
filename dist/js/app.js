@@ -1,3 +1,4 @@
+import { icon } from './components/icons.js';
     import {
     academicSetup,
     enrollmentPage,
@@ -371,25 +372,34 @@
     }
 
     function loginChoice() {
-    if (!modal.open) previousFocus = document.activeElement;
+        if (!modal.open) previousFocus = document.activeElement;
 
-    modal.className = 'role-dialog';
-    modal.innerHTML = `
-        <h2 id="modal-title" class="sr-only">Choose your portal</h2>
-        <button type="button" class="close"
-        data-action="close" aria-label="Close">×</button>
-        ${['student', 'teacher', 'parent'].map(role =>
-        button(
-            `${role.toUpperCase()} LOG IN`,
-            'login-role',
-            role,
-            'role-choice'
-        )
-        ).join('')}
-        ${button('Admin log-in', 'login-role', 'admin', 'admin-choice')}
-    `;
+        const portals = [
+            ['student', 'Student Login', 'Access lessons, activities, and grades.', 'studentCap'],
+            ['teacher', 'Teacher Login', 'Manage classes and learning materials.', 'teachers'],
+            ['parent', 'Parent Login', 'Monitor your child’s academic progress.', 'users']
+        ];
 
-    if (!modal.open) modal.showModal();
+        modal.className = 'role-dialog';
+        modal.innerHTML = `
+            <h2 id="modal-title">Select Your Role</h2>
+            <button type="button" class="close" data-action="close" aria-label="Close">×</button>
+            <p class="portal-intro">Choose your role to access the learning portal.</p>
+            <div class="portal-options">
+                ${portals.map(([role, title, description, symbol]) => `
+                    <button type="button" class="portal-card" data-action="login-role" data-id="${role}">
+                        <span class="portal-symbol">${icon(symbol)}</span>
+                        <span><strong>${title}</strong><small>${description}</small></span>
+                        <span aria-hidden="true" class="portal-arrow">›</span>
+                    </button>
+                `).join('')}
+            </div>
+            <button type="button" class="portal-admin" data-action="login-role" data-id="admin">
+                ${icon('portalShield')} Administrator Login
+            </button>
+        `;
+
+        if (!modal.open) modal.showModal();
     }
 
     function login(role) {
