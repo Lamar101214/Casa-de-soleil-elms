@@ -1,3 +1,4 @@
+import { formatScheduleTime } from '../shared/timetable.js';
 import { e, img, button, empty, table, fmt, calendar } from '../components/ui.js';
 import { canMessage } from '../shared/domain.js';
 
@@ -250,7 +251,7 @@ export function calendarView(ctx) {
       e(subject?.name || 'Subject'),
       e(teacher?.name || 'Assigned teacher'),
       e(days || 'Not scheduled'),
-      e(assignment.time || 'Not set'),
+      e(formatScheduleTime(assignment.time) || 'Not set'),
       e(assignment.room || section?.room || 'Not set')
     ];
   });

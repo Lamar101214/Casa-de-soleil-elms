@@ -6,7 +6,7 @@ import {
 
 import { downloadAttachment } from '../components/file-download.js';
 
-import { timeRange } from '../shared/timetable.js';
+import { formatScheduleTime, timeRange } from '../shared/timetable.js';
 
 const get = (d, collection, id) => d[collection].find((x) => x.id === id);
 
@@ -101,7 +101,7 @@ export function academicSetup(ctx) {
       e(sectionName(d, t.sectionId)),
       e(get(d, 'gradeSubjects', t.subjectId)?.name),
       e(get(d, 'users', t.teacherId)?.name),
-      e(t.days.map(n => dayNames[n]).join(', ')), e(t.time), e(t.room),
+      e(t.days.map(n => dayNames[n]).join(', ')), e(formatScheduleTime(t.time)), e(t.room),
       button('Edit', 'school-teaching', t.id, 'btn small'),
     ]);
 
@@ -1352,7 +1352,7 @@ export function subjectsPage(ctx) {
         e(sectionName(d, en.sectionId)),
         e(get(d, 'gradeSubjects', se.subjectId)?.name),
         e(get(d, 'users', t?.teacherId)?.name || 'Not assigned'),
-        e(t?.time || 'Not scheduled'),
+        e(formatScheduleTime(t?.time) || 'Not scheduled'),
         e(t?.room || '—'),
       ],
     ];

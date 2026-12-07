@@ -1,3 +1,4 @@
+import { formatScheduleTime } from '../shared/timetable.js';
 import {
   e,
   button,
@@ -112,7 +113,7 @@ function classRows(d) {
       </div>
 
       <div class="class-time">
-        <b>${e(c.time)}</b>
+        <b>${e(formatScheduleTime(c.time))}</b>
         <small>Room ${e(c.room)}</small>
       </div>
     </a>
@@ -1068,7 +1069,7 @@ export function reportRows(d, type) {
         d.classes.find(c => c.id === a.classId)?.name || '',
         a.date,
         d.gradeSubjects.find(s => s.id === a.subjectId)?.name || '',
-        a.periodTime || 'Historical daily record',
+        formatScheduleTime(a.periodTime) || 'Historical daily record',
         d.users.find(u => u.id === a.teacherId)?.name || '',
         a.status
       ])

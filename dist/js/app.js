@@ -1,3 +1,4 @@
+import { formatScheduleTime } from './shared/timetable.js';
 import { notifications, readKeys } from './shared/notifications.js';
 import { icon } from './components/icons.js';
     import {
@@ -1712,7 +1713,7 @@ import { icon } from './components/icons.js';
         scheduled.map(item => `
         <div class="event-detail">
             <b>${e(item.name)}</b>
-            <p>${e(item.time)} · Room ${e(item.room || '')}</p>
+            <p>${e(formatScheduleTime(item.time))} · Room ${e(item.room || '')}</p>
         </div>
         `).join('') +
         (!events.length && !due.length && !scheduled.length
@@ -2376,7 +2377,7 @@ function download(value) {
             ctx.data.attendance.map(item => [
                 e(ctx.data.users.find(user => user.id === item.studentId)?.name),
                 fmt(item.date),
-                e(item.periodTime || 'Historical daily record'),
+                e(formatScheduleTime(item.periodTime) || 'Historical daily record'),
                 e(item.status),
                 e(item.remarks || '—')
             ])

@@ -14,6 +14,15 @@ export function timeRange(value) {
   return times.every(Boolean) && times[0] < times[1] ? times : null;
 }
 
+export function formatScheduleTime(value) {
+  const range = timeRange(value);
+  if (range) return range.map(formatScheduleTime).join(' – ');
+  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(String(value || '').trim());
+  if (!clock || Number(clock[1]) > 23) return value ?? '';
+  const hour = Number(clock[1]);
+  return (hour % 12 || 12) + ':' + clock[2] + (hour < 12 ? ' AM' : ' PM');
+}
+
 export function scheduleError(candidate, others) {
   const interval = timeRange(candidate.time);
   if (!interval) return 'Choose an end time later than the start time.';
@@ -27,7 +36,7 @@ export function scheduleError(candidate, others) {
     const other = timeRange(row.time);
     if (!other) return 'Review the existing time for this ' + resource + ' before scheduling another class on the same day.';
     if (interval[0] < other[1] && other[0] < interval[1]) {
-      return 'The ' + resource + ' already has a class at ' + row.time + ' on an overlapping teaching day.';
+      return 'The ' + resource + ' already has a class at ' + formatScheduleTime(row.time) + ' on an overlapping teaching day.';
     }
   }
   return '';

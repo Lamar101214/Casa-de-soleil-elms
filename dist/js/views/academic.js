@@ -14,7 +14,7 @@ import {
   today
 } from '../components/ui.js';
 
-import { timeRange } from '../shared/timetable.js';
+import { formatScheduleTime, timeRange } from '../shared/timetable.js';
 import { gradeSummary } from '../shared/domain.js';
 
 export function modules(ctx) {
@@ -884,19 +884,19 @@ function timetable(ctx) {
     (!ctx.boardTeacher || ctx.boardTeacher === t.teacherId) && (!ctx.boardRoom || ctx.boardRoom === t.room));
   const days = [1,2,3,4,5,...[6,0].filter(day => records.some(t => t.days.includes(day)))];
   const labels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const start = t => timeRange(t.time)?.[0] || 'Other times';
+  const start = t => timeRange(formatScheduleTime(t.time))?.[0] || 'Other times';
   const times = [...new Set(records.map(start))].sort();
   function card(t) {
     const subject = d.gradeSubjects.find(s => s.id === t.subjectId)?.name || 'Subject';
     const teacher = d.users.find(u => u.id === t.teacherId)?.name || 'Unassigned';
     const section = sections.find(c => c.id === t.sectionId)?.name || '';
     const tone = [...subject].reduce((sum,c) => sum + c.charCodeAt(0),0) % 5;
-    return button('<strong>'+e(subject)+'</strong><small>'+e(teacher)+'</small><small>'+e(section)+' · '+e(t.room)+'</small><small>'+e(t.time)+'</small>', 'school-teaching', t.id, 'board-slot tone-'+tone);
+    return button('<strong>'+e(subject)+'</strong><small>'+e(teacher)+'</small><small>'+e(section)+' · '+e(t.room)+'</small><small>'+e(formatScheduleTime(t.time))+'</small>', 'school-teaching', t.id, 'board-slot tone-'+tone);
   }
-  const rows = times.map(time => [e(time), ...days.map(day =>
+  const rows = times.map(time => [e(formatScheduleTime(time)), ...days.map(day =>
     records.filter(t => start(t) === time && t.days.includes(day)).map(card).join(''))]);
   const list = days.flatMap(day => records.filter(t => t.days.includes(day)).sort((a,b) => start(a).localeCompare(start(b)))
-    .map(t => [labels[day],e(t.time),card(t)]));
+    .map(t => [labels[day],e(formatScheduleTime(t.time)),card(t)]));
   return '<section class="panel schedule-board"><header><h2>Class Schedule</h2>'+button('+ Assign Teacher','school-teaching','','btn primary')+'</header>' +
     '<div class="board-filters">'+filters.map(([label,name,items,value]) => select(label,name,items,value,'data-action="board-filter"')).join('')+'</div>' +
     '<div class="board-editor-host"></div><header><h3>Weekly Timetable</h3><div>'+['week','list'].map(mode =>
@@ -931,7 +931,7 @@ export function classes(ctx) {
         e(adviser?.name || (
           adviserId === d.user.id ? d.user.name : 'Assigned adviser'
         )),
-        e(item.time || '—'),
+        e(formatScheduleTime(item.time) || '—'),
         e(item.room || '—'),
         roster.length,
         button(
@@ -987,7 +987,7 @@ export function classes(ctx) {
   function addChoice(id, teacher, time, subject) {
     const key = registerKey(id,teacher,time);
     const name = d.gradeSubjects.find(s => s.id === subject)?.name || 'Subject';
-    choices.set(key, name + ' · ' + time + ' · ' + (d.users.find(u => u.id === teacher)?.name || 'Teacher'));
+    choices.set(key, name + ' · ' + formatScheduleTime(time) + ' · ' + (d.users.find(u => u.id === teacher)?.name || 'Teacher'));
   }
   for (const r of records) {
     if (r.assignmentId) addChoice(r.assignmentId,r.teacherId,r.periodTime,r.subjectId);

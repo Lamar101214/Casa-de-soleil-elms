@@ -20,3 +20,12 @@ test('overlapping teacher, room and section conflicts are scoped to teaching day
   assert.equal(scheduleError(candidate,[assignment]),'');
   assert.equal(scheduleError(assignment,[assignment]),'');
 });
+
+test('schedule labels use the same clock for legacy and picker input', async () => {
+  const { formatScheduleTime } = await import('../dist/js/shared/timetable.js');
+  assert.equal(formatScheduleTime('9:00 am to 10:00 am'), '9:00 AM – 10:00 AM');
+  assert.equal(formatScheduleTime('10:00–11:00'), '10:00 AM – 11:00 AM');
+  assert.equal(formatScheduleTime('00:15-12:30'), '12:15 AM – 12:30 PM');
+  assert.equal(formatScheduleTime('13:05'), '1:05 PM');
+  assert.equal(formatScheduleTime('Not scheduled'), 'Not scheduled');
+});
