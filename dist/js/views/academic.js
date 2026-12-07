@@ -911,7 +911,8 @@ export function classes(ctx) {
     return empty('This page is available to school staff only.');
   }
 
-  const section = d.classes.find(item => item.id === ctx.classId);
+  const teacher = d.user.role === 'teacher';
+  const section = teacher && d.classes.find(item => item.id === ctx.classId);
 
   if (!section) {
     const rows = d.classes.map(item => {
@@ -921,12 +922,12 @@ export function classes(ctx) {
       const year = d.schoolYears.find(record => record.id === item.yearId);
 
       return [
-        button(
+        teacher ? button(
           e(item.name),
           'class-open',
           item.id,
           'text-link font-bold'
-        ),
+        ) : e(item.name),
         e(year?.name || '—'),
         e(adviser?.name || (
           adviserId === d.user.id ? d.user.name : 'Assigned adviser'
@@ -934,12 +935,12 @@ export function classes(ctx) {
         e(formatScheduleTime(item.time) || '—'),
         e(item.room || '—'),
         roster.length,
-        button(
-          d.user.role === 'teacher' ? 'Open attendance' : 'View attendance',
+        ...(teacher ? [button(
+          'Open attendance',
           'class-open',
           item.id,
           'btn small'
-        )
+        )] : [])
       ];
     });
 
@@ -956,9 +957,9 @@ export function classes(ctx) {
           `}
       </div>
 
-      <p class="muted note">
+      ${teacher ? `<p class="muted note">
         Each scheduled class has its own attendance register. Teachers record attendance during their assigned period (Philippine time).
-      </p>
+      </p>` : ''}
 
 
       ${table(
@@ -969,7 +970,7 @@ export function classes(ctx) {
           'Time',
           'Room',
           'Enrolled students',
-          ''
+          ...(teacher ? ['Actions'] : [])
         ],
         rows
       )}

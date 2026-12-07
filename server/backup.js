@@ -37,6 +37,9 @@ const TABLES = [
   'grading_settings'
 ];
 
+const attendanceTables = ['attendance', 'period_attendance'];
+const adminTables = TABLES.filter(name => !attendanceTables.includes(name));
+
 const EXCLUDED = [
   'sessions',
   'login_attempts'
@@ -103,7 +106,7 @@ export function verifyBackup(archive) {
   if (
     !archive ||
     archive.format !== 'casa-postgres-backup' ||
-    ![1, 2, 3].includes(archive.version) ||
+    ![1, 2, 3, 4].includes(archive.version) ||
     archive.schema !== 'elms'
   ) {
     fail('Unsupported backup format.');
@@ -126,7 +129,7 @@ export function verifyBackup(archive) {
     fail('Invalid backup tables.');
   }
 
-  const inventory = TABLES.filter(name => (archive.version >= 2 || name !== 'rooms') && (archive.version >= 3 || name !== 'period_attendance'));
+  const inventory = archive.version === 4 ? adminTables : TABLES.filter(name => (archive.version >= 2 || name !== 'rooms') && (archive.version >= 3 || name !== 'period_attendance'));
   const names = Object.keys(archive.tables);
 
   if (
@@ -279,13 +282,14 @@ export async function createBackup(userId) {
 
       let used = 0;
 
-      for (const name of TABLES) {
+      for (const name of adminTables) {
         // Table names come only from the fixed list above.
         // PostgreSQL JSON preserves database timestamp values.
         const result = await client.query(
           `
             SELECT to_jsonb(t) AS row
             FROM elms."${name}" t
+            ${name === 'audit_logs' ? "WHERE action NOT LIKE 'attendance.%'" : ''}
             LIMIT $1
           `,
           [MAX_ROWS + 1]
@@ -403,13 +407,13 @@ export async function createBackup(userId) {
 
     const content = {
       format: 'casa-postgres-backup',
-      version: 3,
+      version: 4,
       schema: 'elms',
       exportedAt: new Date().toISOString(),
-      excludedTables: EXCLUDED,
+      excludedTables: [...EXCLUDED, ...attendanceTables],
       scope:
         'School table data and referenced attachments; ' +
-        'schema DDL, sessions, keys, and unreferenced ' +
+        'attendance records and attendance audit entries, schema DDL, sessions, keys, and unreferenced ' +
         'storage objects are excluded.',
       tables,
       files

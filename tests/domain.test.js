@@ -10,9 +10,18 @@ test('student and parent see only linked student records', () => {
   for (const id of ['s1', 'p1']) {
     const p = project(d, user(d, id));
     assert.ok(p.submissions.every((s) => s.studentId === 's1'));
-    assert.ok(p.attendance.every((a) => a.studentId === 's1'));
+    assert.deepEqual(p.attendance, []);
     assert.ok(!p.users.some((u) => u.id === 's2'));
   }
+});
+
+test('only the period teacher receives its attendance register', () => {
+  const db = seed();
+  db.attendance = ['t1', 't2'].map(teacherId => ({
+    teacherId, assignmentId: 'period-' + teacherId, studentId: 's1', sectionId: 'c1'
+  }));
+  assert.deepEqual(project(db, user(db, 'a1')).attendance, []);
+  assert.deepEqual(project(db, user(db, 't1')).attendance, [db.attendance[0]]);
 });
 
 test('student cannot grade, author, announce, or manage accounts', () => {

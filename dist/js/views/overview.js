@@ -186,11 +186,6 @@ export function overview(ctx) {
   );
 
   const ungraded = d.submissions.filter(s => s.score == null);
-  const date = today();
-
-  const present = d.attendance.filter(
-    a => a.date === date && a.status === 'present'
-  ).length;
 
   if (role === 'admin') {
     const unassigned = students.filter(
@@ -243,15 +238,6 @@ export function overview(ctx) {
           'classes'
         )}
 
-        ${metric(
-          'Present attendance marks today',
-          present,
-          `${d.attendance.filter(a => a.date === date).length}
-           attendance records today`,
-          'check',
-          'classes',
-          'gold'
-        )}
       </div>
 
       <div class="overview-columns">
@@ -364,9 +350,6 @@ export function overview(ctx) {
       s => s.studentId === sid
     );
 
-    const att = d.attendance.filter(
-      a => a.studentId === sid
-    );
 
     const feedback = submitted
       .filter(s => s.score != null)
@@ -419,13 +402,6 @@ export function overview(ctx) {
           'grades'
         )}
 
-        ${metric(
-          'Attendance',
-          att.filter(a => a.status === 'present').length,
-          `${att.length} recorded school days`,
-          'check',
-          'calendar'
-        )}
       </div>
 
       <div class="overview-columns">
@@ -907,12 +883,6 @@ export function reports(ctx) {
       'users'
     ],
     [
-      'attendance',
-      'Attendance records',
-      'Recorded attendance by date and class',
-      'check'
-    ],
-    [
       'grades',
       'Grading report',
       'Submitted work, scores, and teacher feedback',
@@ -958,8 +928,7 @@ export function reports(ctx) {
           [
             'Graded submissions',
             d.submissions.filter(s => s.score != null).length
-          ],
-          ['Attendance records', d.attendance.length]
+          ]
         ]
       ),
       button('Print report', 'print-report', '', 'btn')
@@ -978,6 +947,7 @@ export function settings(ctx) {
         'For school administrators',
         `
                   <p class="settings-copy">
+            Attendance records are excluded from administrator downloads.
             ${
               ctx.api.mode === 'server'
                 ? `Download school records and referenced private
@@ -1062,6 +1032,7 @@ export function reportRows(d, type) {
   }
 
   if (type === 'attendance') {
+    if (d.user.role !== 'teacher') return [];
     return [
       ['Student', 'Class', 'Date', 'Subject', 'Period', 'Teacher', 'Status'],
       ...d.attendance.map(a => [

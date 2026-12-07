@@ -8,7 +8,6 @@ export function dashboard(ctx) {
   const ratio = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const completion = ratio(own.length, d.assignments.length);
   const progress = ratio(d.progress.length, d.modules.length);
-  const attendance = ratio(d.attendance.filter((a) => a.status !== 'absent').length, d.attendance.length);
   const pending = d.assignments.length - own.length;
   const ungraded = d.submissions.filter((s) => s.score == null).length;
 
@@ -57,7 +56,6 @@ export function dashboard(ctx) {
     body = `
       <div class="student-stats">
         <a class="card stat" href="#assignments"><span>Assignments</span>${ring(completion)}</a>
-        <button class="card stat" data-action="attendance-own"><span>Attendance</span><strong>${attendance}%</strong></button>
         <a class="card stat" href="#modules"><span>Modules</span>${ring(progress)}</a>
       </div>
       ${img('15:220', 'imgImage6', 'dashboard-illustration', 'Children learning with books, art and science')}
@@ -120,11 +118,11 @@ export function dashboard(ctx) {
         <div class="overview-grid">${statCards}</div>
       </section>
       <div class="teacher-middle">
-        <section class="card attendance-card">
+        ${d.user.role === 'teacher' ? `<section class="card attendance-card">
           <h2><a href="#classes">Attendance <span>›</span></a></h2>
           <button data-action="attendance-own" class="big-ring"><strong>${presentToday}</strong><b>Present today</b></button>
           <div class="legend"><span><i></i> Present</span><span><i></i> Absent</span></div>
-        </section>
+        </section>` : ''}
         <section class="card parent-messages">
           <h2><a href="#messages">Parent Messages <span>›</span></a></h2>
           ${recentMessages || empty('No messages yet.')}

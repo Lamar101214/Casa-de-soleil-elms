@@ -329,7 +329,7 @@ async init() {
       format: 'casa-school-backup',
       version: 1,
       exportedAt: new Date().toISOString(),
-      data: db
+      data: { ...db, attendance: [], audit: db.audit.filter(entry => !entry.action?.startsWith('attendance.')) }
     };
   }
 

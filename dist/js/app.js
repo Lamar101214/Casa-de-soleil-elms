@@ -2408,6 +2408,7 @@ function download(value) {
 
     break;
         case 'attendance-own':
+            if (ctx.data.user.role !== 'teacher') return;
             open('Attendance records', table(
             ['Student', 'Date', 'Class period', 'Status', 'Remarks'],
             ctx.data.attendance.map(item => [

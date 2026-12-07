@@ -161,9 +161,13 @@ function legacyProject(db, identity) {
       studentIds.includes(item.studentId)
     ),
 
-    attendance: db.attendance.filter(item =>
-      studentIds.includes(item.studentId)
-    ),
+    attendance: user.role === 'teacher' ? db.attendance.filter(row =>
+      row.assignmentId
+        ? row.teacherId === user.id
+        : db.classes.some(section =>
+            section.id === (row.sectionId || row.classId) &&
+            (section.adviserId || section.teacherId) === user.id)
+    ) : [],
 
     events: db.events.filter(item =>
       !item.classId || canClass(db, user, item.classId)
@@ -185,7 +189,7 @@ function legacyProject(db, identity) {
     tasks: db.tasks.filter(item => item.userId === user.id),
 
     audit: user.role === 'admin'
-      ? db.audit.slice(-100).reverse()
+      ? db.audit.filter(entry => !entry.action?.startsWith('attendance.')).slice(-100).reverse()
       : []
   };
 }
@@ -789,9 +793,6 @@ export function project(db, identity) {
   };
 
   const result = legacyProject(view, user);
-  if (user.role === 'admin') result.attendance = db.attendance.slice();
-  if (user.role === 'teacher') result.attendance = result.attendance.filter(row =>
-    !row.assignmentId || row.teacherId === user.id);
 
   result.users = result.users.map(item =>
     item.role === 'student'
