@@ -1,3 +1,4 @@
+import { adminReadiness } from './admin-readiness.js';
 import { formatScheduleTime } from '../shared/timetable.js';
 import {
   e,
@@ -210,7 +211,7 @@ export function overview(ctx) {
         '',
         'btn primary'
       )
-    ) + `
+    ) + adminReadiness(ctx) + `
       <div class="metrics">
         ${metric(
           'Enrolled students',

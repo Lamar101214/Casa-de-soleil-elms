@@ -11,7 +11,6 @@ import { icon } from './components/icons.js';
     schoolController
     } from './views/school.js';
 
-    import { adminReadiness } from './views/admin-readiness.js';
 
     import {
     overview,
@@ -92,10 +91,7 @@ import { icon } from './components/icons.js';
     enrollment: enrollmentPage,
     curriculum: curriculumPage,
     releases: releasePage,
-    dashboard: context =>
-    context.data.user.role === 'admin'
-    ? adminReadiness(context) + overview(context)
-    : overview(context),
+    dashboard: overview,
     students: directory,
     moderation,
     reports,
