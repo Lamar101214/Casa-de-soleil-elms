@@ -63,3 +63,15 @@ test('CSV preserves quoted fields and neutralizes spreadsheet formulas', () => {
   assert.ok(result.includes('"\'=HYPERLINK(""x"")"'));
   assert.ok(result.includes('"line1\nline2"'));
 });
+test('admin navigation groups contain every route once and highlight the current page', () => {
+  const db = seed();
+  const data = project(db, db.users.find(u => u.role === 'admin'));
+  const html = shell({data, route:'classes', api:{mode:'demo'}}, '');
+  const nav = html.split('<nav aria-label="Main navigation">')[1].split('</nav>')[0];
+  assert.equal((nav.match(/class="admin-nav-group"/g) || []).length, 5);
+  assert.deepEqual([...nav.matchAll(/href="#([^"]+)"/g)].map(m => m[1]), [
+    'dashboard','setup','enrollment','classes','curriculum','releases','students','teachers','users',
+    'announcements','calendar','messages','moderation','reports','audit','settings'
+  ]);
+  assert.match(nav, /href="#classes" aria-current="page"/);
+});

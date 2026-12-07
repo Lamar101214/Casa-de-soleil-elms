@@ -106,6 +106,35 @@ export const titles = {
   profile: 'Profile',
 };
 
+const adminOverview = ['dashboard', 'Overview', 'dashboard'];
+const adminGroups = [
+  { title: 'Academic Management', symbol: 'studentCap', entries: [
+    ['setup', 'Academic Setup', 'classes'],
+    ['enrollment', 'Enrollment', 'users'],
+    ['classes', 'Classes & Scheduling', 'classes'],
+  ] },
+  { title: 'Learning Management', symbol: 'modules', entries: [
+    ['curriculum', 'Curriculum Library', 'modules'],
+    ['releases', 'Class Releases', 'assignments'],
+  ] },
+  { title: 'User Management', symbol: 'users', entries: [
+    ['students', 'Students & Parents', 'users'],
+    ['teachers', 'Teachers', 'teachers'],
+    ['users', 'All Accounts', 'users'],
+  ] },
+  { title: 'Communication', symbol: 'messages', entries: [
+    ['announcements', 'Announcements', 'announcements'],
+    ['calendar', 'Calendar', 'calendar'],
+    ['messages', 'Messages', 'messages'],
+    ['moderation', 'Moderation', 'check'],
+  ] },
+  { title: 'Administration', symbol: 'settings', entries: [
+    ['reports', 'Reports', 'reports'],
+    ['audit', 'Activity Log', 'audit'],
+    ['settings', 'Backup & Settings', 'settings'],
+  ] },
+];
+
 export const menus = {
   student: [
     ['dashboard', 'My Day', 'dashboard'],
@@ -135,24 +164,7 @@ export const menus = {
     ['announcements', 'School Updates', 'announcements'],
     ['messages', 'Messages', 'messages'],
   ],
-  admin: [
-    ['dashboard', 'Overview', 'dashboard'],
-    ['setup', 'Academic Setup', 'classes'],
-    ['enrollment', 'Enrollment', 'users'],
-    ['curriculum', 'Curriculum Library', 'modules'],
-    ['releases', 'Class Releases', 'assignments'],
-    ['students', 'Students & Parents', 'users'],
-    ['teachers', 'Teachers', 'teachers'],
-    ['classes', 'Classes & Scheduling', 'classes'],
-    ['announcements', 'Announcements', 'announcements'],
-    ['calendar', 'Calendar', 'calendar'],
-    ['messages', 'Messages', 'messages'],
-    ['moderation', 'Moderation', 'check'],
-    ['reports', 'Reports', 'reports'],
-    ['users', 'All Accounts', 'users'],
-    ['audit', 'Activity Log', 'audit'],
-    ['settings', 'Backup & Settings', 'settings'],
-  ],
+  admin: [adminOverview, ...adminGroups.flatMap(group => group.entries)],
 };
 
 Object.assign(titles, {
@@ -174,6 +186,11 @@ export function shell(ctx, content) {
   const unread = notifications(d).filter(item => !seen.has(item.key)).length;
   const label = menus[r].find((m) => m[0] === ctx.route)?.[1] || titles[ctx.route];
 
+  function navLink([route, title, symbol]) {
+    const active = ctx.route === route;
+    return `<a title="${e(title)}" aria-label="${e(title)}" class="nav-item ${active ? 'active' : ''}" href="#${route}" ${active ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${e(title)}</span></a>`;
+  }
+
   return `
     <button class="nav-scrim" data-action="menu" aria-label="Close navigation"></button>
     <aside id="sidebar" class="sidebar">
@@ -183,17 +200,15 @@ export function shell(ctx, content) {
       </a>
       <div class="portal-label">${r.toUpperCase()} WORKSPACE</div>
       <nav aria-label="Main navigation">
-        ${menus[r]
-          .map(
-            ([route, title, ic]) =>
-              `<a title="${e(title)}" aria-label="${e(title)}" class="nav-item ${ctx.route === route ? 'active' : ''}" href="#${route}" ${
-                ctx.route === route ? 'aria-current="page"' : ''
-              }>${icon(ic)}<span>${title}</span></a>`
-          )
-          .join('')}
+        ${r === 'admin' ? navLink(adminOverview) + adminGroups.map(group => `
+          <section class="admin-nav-group" aria-label="${e(group.title)}">
+            <h2>${icon(group.symbol)}${e(group.title)}</h2>
+            ${group.entries.map(navLink).join('')}
+          </section>`).join('') : menus[r].map(navLink).join('')}
+
       </nav>
       <div class="sidebar-bottom">
-        ${button(icon('help') + '<span>Help & support</span>', 'help', '', 'help')}
+        ${button(icon('help') + '<span>Help &amp; Support</span>', 'help', '', 'help')}
         <div class="sidebar-person">
           <span class="avatar">${e(d.user.name.charAt(0))}</span>
           <span><b>${e(d.user.name)}</b><small>${r.charAt(0).toUpperCase() + r.slice(1)}</small></span>
