@@ -111,7 +111,7 @@ export function academicSetup(ctx) {
     subjects: ['Subject Offerings', () => button('Add Subject Offering', 'school-subject') + filters(ctx, false) + table(['School Year', 'Grade Level', 'Subject'], subjectRows)],
     rooms: ['Rooms', () => button('Add Room','school-room') + table(['Room Name'], (d.rooms || []).map(name => [e(name)]))],
     sections: ['Sections', () => button('Add Section', 'school-section') + filters(ctx, false) + table(['Section', 'Adviser', 'Room', 'Actions'], sectionRows)],
-    teaching: ['Teaching Assignments', () => button('Assign Teacher', 'school-teaching') + filters(ctx, false) + table(['Section', 'Subject', 'Teacher', 'Teaching Days', 'Time', 'Room', 'Actions'], teachingRows)],
+    teaching: ['Teaching Assignments', () => button('Assign Teacher', 'school-teaching') + '<div class="board-editor-host"></div>' + filters(ctx, false) + table(['Section', 'Subject', 'Teacher', 'Teaching Days', 'Time', 'Room', 'Actions'], teachingRows)],
     weights: ['Grading Weights', () => panel('Quarterly Grades', `<p>Written ${d.gradeWeights.written}% · Exam ${d.gradeWeights.exam}% · Performance ${d.gradeWeights.performance}%</p>` + button('Edit Weights', 'school-weights'))]
   };
   const key = Object.hasOwn(sections, ctx.setupTab) ? ctx.setupTab : 'years';
@@ -1581,16 +1581,21 @@ async function click(action, value, el) {
           )
           .join('');
 
-        f(
-          'Assign subject teacher',
-          'school.teaching.save',
-          h('id', v.id || '') + select('Section', 'sectionId', sections(), v.sectionId, 'data-teaching-section') +
+        const host = document.querySelector('.board-editor-host');
+        if (!host) break;
+        const sectionOptions = ctx.route === 'classes' ? sections().filter(([id]) =>
+          d.classes.find(c => c.id === id)?.yearId === (ctx.boardYear || d.schoolYears.find(y => y.active)?.id || d.schoolYears[0]?.id)) : sections();
+        const fields =
+          h('id', v.id || '') + select('Section', 'sectionId', sectionOptions, v.sectionId || ctx.boardSection, 'data-teaching-section') +
             '<div id="teaching-subject"></div>' +
-            select('Teacher', 'teacherId', teachers(), v.teacherId) +
+            select('Teacher', 'teacherId', teachers(), v.teacherId || ctx.boardTeacher) +
             (v.time && !timeRange(v.time) ? '<p>Previous schedule: ' + e(v.time) + '</p>' : '') + field('Start Time','starts',timeRange(v.time)?.[0] || '', 'time','required') + field('End Time','ends',timeRange(v.time)?.[1] || '', 'time','required') +
-            select('Room', 'room', [...new Set([v.room,...(d.rooms || [])].filter(Boolean))].map(name => [name,name]), v.room, 'required') +
-            `<fieldset><legend>Teaching days</legend><div class="school-days">${dayCheckboxes}</div></fieldset>`
-        );
+            select('Room', 'room', [...new Set([v.room,...(d.rooms || [])].filter(Boolean))].map(name => [name,name]), v.room || ctx.boardRoom, 'required') +
+            `<fieldset><legend>Teaching days</legend><div class="school-days">${dayCheckboxes}</div></fieldset>`;
+        host.innerHTML = '<form id="school-form" class="board-editor"><h3>' + (v.id ? 'Edit Teaching Assignment' : 'Assign Teacher') + '</h3>' +
+          h('schoolAction','school.teaching.save') + '<div class="board-fields">' + fields + '</div><p class="form-error" role="alert"></p><footer>' +
+          button('Cancel','board-cancel') + '<button class="btn primary" type="submit">Save Assignment</button></footer></form>';
+        host.querySelector('select').focus();
         teachingSubjects(v.subjectId);
         break;
       }

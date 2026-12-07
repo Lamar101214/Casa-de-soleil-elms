@@ -881,18 +881,41 @@ function attendanceRow(data, section, student, date, editable) {
   ];
 }
 
-function timetable(d) {
-  const rows = [];
-  for (const [day, label] of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].entries()) {
-    const slots = d.teachingAssignments.filter(t => t.days.includes(day) &&
-      d.schoolYears.some(y => y.active && y.id === d.classes.find(c => c.id === t.sectionId)?.yearId));
-    slots.sort((a,b) => (timeRange(a.time)?.[0] || '').localeCompare(timeRange(b.time)?.[0] || ''));
-    for (const t of slots) rows.push([label,e(t.time),e(t.room),e(d.classes.find(c => c.id === t.sectionId)?.name),
-      e(d.gradeSubjects.find(s => s.id === t.subjectId)?.name),e(d.users.find(u => u.id === t.teacherId)?.name),
-      button('Edit','school-teaching',t.id,'btn small')]);
+function timetable(ctx) {
+  const d = ctx.data;
+  const year = ctx.boardYear || d.schoolYears.find(y => y.active)?.id || d.schoolYears[0]?.id;
+  const sections = d.classes.filter(c => c.yearId === year);
+  const options = rows => rows.map(row => [row.id, row.name]);
+  const filters = [
+    ['School Year','boardYear',options(d.schoolYears),year],
+    ['Section','boardSection',[['','All sections'],...sections.map(c => [c.id,[d.gradeLevels.find(g => g.id === c.gradeId)?.name,c.name].filter(Boolean).join(' · ')])],ctx.boardSection],
+    ['Teacher','boardTeacher',[['','All teachers'],...options(d.users.filter(u => u.role === 'teacher'))],ctx.boardTeacher],
+    ['Room','boardRoom',[['','All rooms'],...(d.rooms || []).map(name => [name,name])],ctx.boardRoom]
+  ];
+  const records = d.teachingAssignments.filter(t => sections.some(c => c.id === t.sectionId) &&
+    (!ctx.boardSection || ctx.boardSection === t.sectionId) &&
+    (!ctx.boardTeacher || ctx.boardTeacher === t.teacherId) && (!ctx.boardRoom || ctx.boardRoom === t.room));
+  const days = [1,2,3,4,5,...[6,0].filter(day => records.some(t => t.days.includes(day)))];
+  const labels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const start = t => timeRange(t.time)?.[0] || 'Other times';
+  const times = [...new Set(records.map(start))].sort();
+  function card(t) {
+    const subject = d.gradeSubjects.find(s => s.id === t.subjectId)?.name || 'Subject';
+    const teacher = d.users.find(u => u.id === t.teacherId)?.name || 'Unassigned';
+    const section = sections.find(c => c.id === t.sectionId)?.name || '';
+    const tone = [...subject].reduce((sum,c) => sum + c.charCodeAt(0),0) % 5;
+    return button('<strong>'+e(subject)+'</strong><small>'+e(teacher)+'</small><small>'+e(section)+' · '+e(t.room)+'</small><small>'+e(t.time)+'</small>', 'school-teaching', t.id, 'board-slot tone-'+tone);
   }
-  return '<section class="panel"><h3>Weekly Timetable</h3>' + button('Assign Teacher','school-teaching') +
-    table(['Day','Time','Room','Section','Subject','Teacher','Actions'],rows) + '</section>';
+  const rows = times.map(time => [e(time), ...days.map(day =>
+    records.filter(t => start(t) === time && t.days.includes(day)).map(card).join(''))]);
+  const list = days.flatMap(day => records.filter(t => t.days.includes(day)).sort((a,b) => start(a).localeCompare(start(b)))
+    .map(t => [labels[day],e(t.time),card(t)]));
+  return '<section class="panel schedule-board"><header><h2>Class Schedule</h2>'+button('+ Assign Teacher','school-teaching','','btn primary')+'</header>' +
+    '<div class="board-filters">'+filters.map(([label,name,items,value]) => select(label,name,items,value,'data-action="board-filter"')).join('')+'</div>' +
+    '<div class="board-editor-host"></div><header><h3>Weekly Timetable</h3><div>'+['week','list'].map(mode =>
+      button(mode === 'week' ? 'Week' : 'List','board-mode',mode,(ctx.boardMode || 'week') === mode ? 'btn small primary' : 'btn small')).join(' ')+'</div></header>'+
+    (records.length ? ctx.boardMode === 'list' ? table(['Day','Time','Class'],list) : table(['Start',...days.map(day => labels[day])],rows) :
+    empty('No classes match this schedule. Choose Assign Teacher to add one.'))+'</section>';
 }
 export function classes(ctx) {
   const d = ctx.data;
@@ -934,6 +957,7 @@ export function classes(ctx) {
     });
 
     return `
+      ${d.user.role === 'admin' ? timetable(ctx) : ''}
       <div class="toolbar">
         <h2>${d.user.role === 'admin' ? 'Classes &amp; Scheduling' : 'Classes &amp; Attendance'}</h2>
 
@@ -951,7 +975,7 @@ export function classes(ctx) {
         view the classes available to them.
       </p>
 
-      ${d.user.role === 'admin' ? timetable(d) : ''}
+
       ${table(
         [
           'Grade & Section',

@@ -276,7 +276,7 @@ import { icon } from './components/icons.js';
     }
 
     window.addEventListener('hashchange', () => {
-    if (document.querySelector('.student-activity-workspace form[data-submitting="true"]') || !allowAttendanceLeave() || !allowDiscard(document.querySelector('#main #submission-form'))) {
+    if (document.querySelector('.student-activity-workspace form[data-submitting="true"]') || !allowAttendanceLeave() || !allowDiscard(document.querySelector('.board-editor')) || !allowDiscard(document.querySelector('#main #submission-form'))) {
         history.replaceState(null, '', `#${ctx.route || 'classes'}`);
         return;
     }
@@ -2033,6 +2033,9 @@ function download(value) {
 
     const action = element.dataset.action;
     const id = element.dataset.id;
+    const editor = document.querySelector('.board-editor');
+    if (editor && !editor.contains(element) && editor.dataset.submitting === 'true') return;
+    if (editor && (action === 'board-cancel' || !editor.contains(element)) && !allowDiscard(editor)) return;
 
     if (modalBusy() || attendanceSaving()) return;
 
@@ -2504,6 +2507,13 @@ function download(value) {
         case 'sidebar-width':
             element.setAttribute('aria-pressed',String(document.body.classList.toggle('qa-compact')));
             break;
+        case 'board-cancel':
+            render();
+            break;
+        case 'board-mode':
+            ctx.boardMode = id;
+            render();
+            break;
         case 'setup-tab':
             ctx.setupTab = id;
             render();
@@ -2580,6 +2590,15 @@ function download(value) {
             break;
         case 'grade-quarter':
             ctx.gradeQuarter = element.value;
+            render();
+            break;
+        case 'board-filter':
+            if (!allowDiscard(document.querySelector('.board-editor'))) {
+              element.value = ctx[element.name] || (element.name === 'boardYear' ? ctx.data.schoolYears.find(y => y.active)?.id : '') || '';
+              break;
+            }
+            ctx[element.name] = element.value;
+            if (element.name === 'boardYear') ctx.boardSection = '';
             render();
             break;
         case 'directory-grade':
@@ -2909,6 +2928,7 @@ if (
 
     function editingPage() {
     return (
+        Boolean(document.querySelector('.board-editor')) ||
         attendanceHasChanges() ||
         attendanceSaving() || document.querySelector('.student-activity-workspace') ||
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(
