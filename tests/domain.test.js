@@ -197,3 +197,18 @@ test('passwords omitted from client projection', () => {
     )
   );
 });
+test('only an administrator can delete a confirmed, unlinked account', () => {
+  const d = seed();
+  const admin = d.users.find(u => u.role === 'admin');
+  const unused = {id:'unused', role:'student', username:'duplicate', name:'Duplicate', active:true};
+  d.users.push(unused);
+  const remove = (actor, target, confirmation = target.username) =>
+    mutate(d, actor, 'user.delete', {id:target.id, confirmUsername:confirmation});
+  assert.throws(() => remove(user(d,'t1'),unused), /Administrator/);
+  assert.throws(() => remove(admin,admin), /your own/);
+  assert.throws(() => remove(admin,unused,'wrong'), /username/);
+  assert.throws(() => remove(admin,user(d,'s1')), /linked/);
+  remove(admin,unused);
+  assert.equal(user(d,'unused'), undefined);
+  assert.equal(d.audit.at(-1).action,'user.delete');
+});

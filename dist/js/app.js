@@ -1817,7 +1817,8 @@ import { icon } from './components/icons.js';
             `<label class="task">
             <input name="active" type="checkbox" ${user.active ? 'checked' : ''}>
             Account active
-            </label><div id="temporary-options">${temporaryOptions(user.role,user.id)}</div>`
+            </label><div id="temporary-options">${temporaryOptions(user.role,user.id)}</div>`,
+            user.id && user.id !== ctx.data.user.id ? button('Delete Account', 'user-delete', user.id, 'btn') : ''
         );
 
     modal.classList.add('account-drawer');
@@ -2529,6 +2530,16 @@ function download(value) {
         case 'user-new':
             userForm(null, ['student', 'parent', 'teacher'].includes(id) ? id : undefined);
             break;
+        case 'user-delete': {
+            const account = ctx.data.users.find(row => row.id === id);
+            if (!account || !allowDiscard(modal.querySelector('form'))) break;
+            form('Permanently Delete Account', 'delete-account-form',
+                hidden('id', id) +
+                `<p>Delete <strong>${e(account.name)}</strong> (@${e(account.username)})? This permanently removes the account and ends its sessions. Accounts with linked school records must be deactivated.</p>` +
+                field('Type ' + account.username + ' to confirm', 'confirmUsername', '', 'text', 'required autocomplete="off"'),
+                '', 'Permanently Delete Account');
+            break;
+        }
         case 'user-edit':
             userForm(id);
             break;
@@ -2771,6 +2782,7 @@ function download(value) {
     'task-form': 'task.save',
     'revision-form': 'submission.return',
     'message-form': 'message.send',
+    'delete-account-form': 'user.delete',
     'user-form': 'user.save'
     };
 
@@ -2889,6 +2901,7 @@ if (
         const message = {
         'message-form': 'Message sent.',
         'submission-form': 'Assignment submitted.',
+        'delete-account-form': 'Account permanently deleted.',
         'grade-form': 'Grade and feedback published.'
         }[id] || 'Saved successfully.';
 

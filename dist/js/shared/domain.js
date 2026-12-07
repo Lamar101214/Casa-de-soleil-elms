@@ -960,6 +960,26 @@ export function mutate(db, identity, action, payload = {}) {
 
   const p = payload;
 
+  if (action === 'user.delete') {
+    check(user.role === 'admin', 'Administrator access required.', 403);
+    const account = db.users.find(row => row.id === p.id);
+    check(account, 'Account no longer exists. Refresh the directory.', 404);
+    check(account.id !== user.id, 'You cannot delete your own account.', 403);
+    check(p.confirmUsername === account.username, 'Type the current username exactly to confirm deletion.', 400);
+    const ownerKeys = new Set(['actorId','adviserId','teacherId','studentId','userId','ownerId','authorId','creatorId','graderId','senderId','recipientId','from','to','createdBy','updatedBy','publishedBy','moderatedBy','requestedBy','previousGraderId']);
+    function referencesAccount(row) {
+      if (!row || typeof row !== 'object') return false;
+      return Object.entries(row).some(([key,value]) =>
+        (ownerKeys.has(key) && value === account.id) || referencesAccount(value));
+    }
+    const linked = account.classId || account.children?.length || db.users.some(u => u.children?.includes(account.id)) ||
+      Object.entries(db).some(([key,rows]) => key !== 'users' && Array.isArray(rows) && rows.some(referencesAccount));
+    check(!linked, 'This account has linked records. Deactivate it to preserve its history.', 409);
+    db.users.splice(db.users.indexOf(account),1);
+    addAudit(db,user,action,account.id);
+    return account.id;
+  }
+
   if (action === 'submission.grade.draft') {
   return saveGradeDraft(db, user, p);
 }

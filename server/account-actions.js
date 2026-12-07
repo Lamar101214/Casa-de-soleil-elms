@@ -244,3 +244,41 @@ export async function saveAccount(client, actor, payload) {
     }
   };
 }
+
+// runAction holds the school write lock and commits the audit entry with the deletion.
+export async function deleteAccount(client, actor, payload) {
+  if (!actor.active || actor.role !== 'admin') fail('Administrator access required.', 403);
+  const id = text(payload.id, 'Account ID', 200);
+  if (id === actor.id) fail('You cannot delete your own account.', 403);
+  const result = await client.query('SELECT username, role FROM elms.users WHERE id=$1 FOR UPDATE', [id]);
+  const account = result.rows[0];
+  if (!account) fail('Account no longer exists. Refresh the directory.', 404);
+  if (payload.confirmUsername !== account.username) fail('Type the current username exactly to confirm deletion.', 400);
+
+  // Check both declared foreign keys (including cascading ones) and school
+  // ownership columns used by deployments without a declared foreign key.
+  const references = await client.query(`
+    SELECT DISTINCT format('%I.%I', n.nspname, t.relname) AS relation, quote_ident(a.attname) AS column_name
+    FROM pg_class t
+    JOIN pg_namespace n ON n.oid=t.relnamespace
+    JOIN pg_attribute a ON a.attrelid=t.oid
+    WHERE t.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
+      AND t.oid <> 'elms.sessions'::regclass
+      AND (EXISTS (SELECT 1 FROM pg_constraint fk WHERE fk.contype='f'
+           AND fk.conrelid=t.oid AND fk.confrelid='elms.users'::regclass AND a.attnum=ANY(fk.conkey))
+        OR (n.nspname='elms' AND a.attname=ANY($1::text[])))
+  `, [['actor_id','adviser_id','author_id','created_by','grader_id','moderated_by',
+    'owner_id','parent_id','previous_grader_id','published_by','recipient_id','requested_by',
+    'sender_id','student_id','teacher_id','updated_by','user_id']]);
+  if (references.rows.length) {
+    const checks = references.rows.map(row =>
+      `EXISTS (SELECT 1 FROM ${row.relation} WHERE ${row.column_name}::text=$1)`
+    );
+    const linked = await client.query('SELECT ' + checks.join(' OR ') + ' AS linked', [id]);
+    if (linked.rows[0].linked) fail('This account has linked records. Deactivate it to preserve its history.', 409);
+  }
+
+  await client.query('DELETE FROM elms.sessions WHERE user_id=$1', [id]);
+  await client.query('DELETE FROM elms.users WHERE id=$1', [id]);
+  return {id, details:{username:account.username, role:account.role}};
+}

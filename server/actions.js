@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from './database.js';
-import { saveAccount } from './account-actions.js';
+import { saveAccount, deleteAccount } from './account-actions.js';
 import { saveSection, saveTeachingAssignment} from './class-actions.js';
 import { saveEnrollment } from './enrollment-actions.js';
 import { runMaterialAction } from './material-actions.js';
@@ -20,6 +20,7 @@ export const supportedActions = [
   'school.subject.save',
   'school.weights.save',
   'user.save',
+  'user.delete',
   'school.section.save',
   'school.teaching.save',
   'school.enrollment.save',
@@ -400,6 +401,12 @@ export async function runAction(userId, action, payload = {}) {
         break;
       }
 
+      case 'user.delete': {
+        const result = await deleteAccount(client, user, payload);
+        targetId = result.id;
+        details = result.details;
+        break;
+      }
       case 'user.save': {
         const result = await saveAccount(
           client,
