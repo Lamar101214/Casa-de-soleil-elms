@@ -281,9 +281,9 @@ export function schoolProjection(db, u) {
 
   const ens = db.enrollments.filter(
     (e) =>
-      u.role === 'admin' ||
+      e.status !== 'withdrawn' && (u.role === 'admin' ||
       (e.yearId === activeYear(db)?.id &&
-        (staff ? classes.some((c) => c.id === e.sectionId) : family(db, u).includes(e.studentId)))
+        (staff ? classes.some((c) => c.id === e.sectionId) : family(db, u).includes(e.studentId))))
   );
 
   const ses = db.subjectEnrollments.filter(
@@ -472,35 +472,41 @@ export function schoolMutate(db, u, action, p) {
     result = t.id;
   } else if (action === 'school.enrollment.save') {
     admin();
-    const c = section(p.sectionId);
-    fail(db.users.some((u) => u.id === p.studentId && u.role === 'student' && u.active), 'Select an active student.', 400);
-    fail(['draft', 'confirmed', 'withdrawn'].includes(p.status), 'Invalid enrollment status.', 400);
-
-    const subjectIds = [...new Set(p.subjectIds || [])];
-    fail(
-      subjectIds.length && subjectIds.every((sid) => db.gradeSubjects.some((s) => s.id === sid && s.gradeId === c.gradeId && s.yearId === c.yearId)),
-      'Select subjects matching the section.',
-      400
-    );
-
     const old = db.enrollments.find((e) => e.id === p.id);
-    if (old) {
-      fail(old.studentId === p.studentId && old.yearId === c.yearId, 'Student and school year cannot change on an enrollment.', 409);
+    if (old && p.status === 'withdrawn') {
+      fail(old.studentId === p.studentId && old.sectionId === p.sectionId, 'Withdraw the original enrollment.', 409);
+      old.status = 'withdrawn';
+      result = old.id;
+    } else {
+      const c = section(p.sectionId);
+      fail(db.users.some((u) => u.id === p.studentId && u.role === 'student' && u.active), 'Select an active student.', 400);
+      fail(['draft', 'confirmed', 'withdrawn'].includes(p.status), 'Invalid enrollment status.', 400);
+
+      const subjectIds = [...new Set(p.subjectIds || [])];
+      fail(
+        subjectIds.length && subjectIds.every((sid) => db.gradeSubjects.some((s) => s.id === sid && s.gradeId === c.gradeId && s.yearId === c.yearId)),
+        'Select subjects matching the section.',
+        400
+      );
+
+      if (old) {
+        fail(old.studentId === p.studentId && old.yearId === c.yearId, 'Student and school year cannot change on an enrollment.', 409);
+      }
+      fail(
+        !db.enrollments.some(
+          (e) => e.id !== old?.id && e.studentId === p.studentId && e.yearId === c.yearId && e.status !== 'withdrawn' && p.status !== 'withdrawn'
+        ),
+        'Student already has an enrollment for this school year. Edit it instead.',
+        409
+      );
+
+      const en = { id: old?.id || id(), yearId: c.yearId, sectionId: c.id, studentId: p.studentId, status: p.status };
+      old ? Object.assign(old, en) : db.enrollments.push(en);
+
+      db.subjectEnrollments = db.subjectEnrollments.filter((s) => s.enrollmentId !== en.id);
+      subjectIds.forEach((sid) => db.subjectEnrollments.push({ id: id(), enrollmentId: en.id, subjectId: sid }));
+      result = en.id;
     }
-    fail(
-      !db.enrollments.some(
-        (e) => e.id !== old?.id && e.studentId === p.studentId && e.yearId === c.yearId && e.status !== 'withdrawn' && p.status !== 'withdrawn'
-      ),
-      'Student already has an enrollment for this school year. Edit it instead.',
-      409
-    );
-
-    const en = { id: old?.id || id(), yearId: c.yearId, sectionId: c.id, studentId: p.studentId, status: p.status };
-    old ? Object.assign(old, en) : db.enrollments.push(en);
-
-    db.subjectEnrollments = db.subjectEnrollments.filter((s) => s.enrollmentId !== en.id);
-    subjectIds.forEach((sid) => db.subjectEnrollments.push({ id: id(), enrollmentId: en.id, subjectId: sid }));
-    result = en.id;
   } else if (action === 'school.material.save') {
     admin();
     const s = subject(p.subjectId);

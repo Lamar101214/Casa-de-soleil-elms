@@ -183,7 +183,15 @@ test('draft and withdrawn enrollment grant no access; subject enrollment also li
   assert.equal(view(d, 's1').modules.length, 0);
   assert.equal(view(d, 's1').assignments.length, 0);
 
-  en.status = 'withdrawn';
+  const memberships = d.subjectEnrollments.filter(row => row.enrollmentId === en.id);
+  run(d, 'a1', 'school.enrollment.save', { ...en, status: 'withdrawn' });
+  for (const id of ['a1', 't1', 's1', 'p1']) {
+    const state = view(d, id);
+    assert.ok(!state.enrollments.some(row => row.id === en.id));
+    assert.ok(!state.subjectEnrollments.some(row => row.enrollmentId === en.id));
+  }
+  assert.equal(en.status, 'withdrawn');
+  assert.deepEqual(d.subjectEnrollments.filter(row => row.enrollmentId === en.id), memberships);
   assert.equal(view(d, 's1').classes.length, 0);
 
   en.status = 'confirmed';
