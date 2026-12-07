@@ -967,7 +967,7 @@ export function mutate(db, identity, action, payload = {}) {
     check(account, 'Account no longer exists. Refresh the directory.', 404);
     check(account.id !== user.id, 'You cannot delete your own account.', 403);
     check(typeof p.confirmUsername === 'string' && p.confirmUsername.trim() === account.username, 'Type the current username exactly to confirm deletion.', 400);
-    const links = demoAccountLinks(db,user,account.id);
+    const links = inMemoryAccountLinks(db,user,account.id);
     if (links.length && !canRemoveWithHistory(db,account)) throw Object.assign(new AppError('This account has linked records.',409), {accountLinks:links});
     for (const parent of db.users.filter(row => row.children?.includes(account.id))) {
       parent.children = parent.children.filter(id => id !== account.id);
@@ -1208,7 +1208,7 @@ export function canRemoveWithHistory(db, account) {
       t.sectionId === section.id && t.teacherId === account.id)));
 }
 
-export function demoAccountLinks(db, user, id) {
+export function inMemoryAccountLinks(db, user, id) {
   check(user?.active && user.role === 'admin','Administrator access required.',403);
   const account = db.users.find(u => u.id === id);
   check(account,'Account no longer exists.',404);

@@ -241,7 +241,7 @@ export function shell(ctx, content) {
       <main id="main" class="main" tabindex="-1">${enrollmentBanner(d)}${content}</main>
       <footer class="workspace-footer">
         <span>Casa De Soleil · Growing bright futures</span>
-        <span>${ctx.api.mode === 'demo' ? 'Sample data · browser demo' : 'Connected to school server'}</span>
+        <span>Connected to school server</span>
       </footer>
     </div>
   `;

@@ -24,7 +24,6 @@ import { icon } from './components/icons.js';
 
     import { studentAssignments } from './views/student.js';
     import { Api } from './api.js';
-    import { DEMO_PASSWORD } from './shared/seed.js';
     import { gradeSummary, canRemoveWithHistory } from './shared/domain.js';
 
     import {
@@ -411,17 +410,6 @@ import { icon } from './components/icons.js';
 
     open(`${role} log in`, `
         <form id="login-form">
-        ${api.mode === 'demo' ? `
-            <div class="demo-credentials">
-            Browser demo · sample accounts only<br>
-            Username: <code>${e(role)}</code><br>
-            Password: <code>${e(DEMO_PASSWORD)}</code>
-            ${button('Fill demo credentials', 'fill-login', '', 'text-link block')}
-            ${role === 'student'
-                ? button('Try Grade 5 student', 'fill-grade5', '', 'text-link block')
-                : ''}
-            </div>
-        ` : ''}
         ${field(
             'User', 'username', '', 'text',
             'required autocomplete="username" maxlength="60"'
@@ -564,9 +552,7 @@ import { icon } from './components/icons.js';
         <dd>${e(submission.file?.name || 'No attachment')}</dd>
         </dl>
         <p class="muted note">
-        ${api.mode === 'server'
-            ? 'Your work has been saved on the school server.'
-            : 'This receipt is for sample work saved in this browser only.'}
+        Your work has been saved on the school server.
         </p>
         ${downloadButton(submission.file, 'submission', submission.id)}
         ${submissionHistoryMarkup(assignmentId, data.user.id)}
@@ -2151,12 +2137,6 @@ function download(value) {
         case 'login-role':
             login(id);
             break;
-        case 'fill-login':
-        case 'fill-grade5':
-            modal.querySelector('[name=username]').value =
-            action === 'fill-grade5' ? 'student5demo' : loginRole;
-            modal.querySelector('[name=password]').value = DEMO_PASSWORD;
-            break;
         case 'menu':
             document.body.classList.toggle('nav-open');
             break;
@@ -2211,9 +2191,7 @@ function download(value) {
             Select statuses and remarks, then Save attendance.</p>
             <p>Parents see linked children. Messages are limited to assigned
             contacts and can be reviewed by administrators.</p>
-            <p>${api.mode === 'demo'
-                ? 'This demo stores sample records in this browser. Do not enter real student information.'
-                : 'Records are saved by the school server. Contact your administrator for account support.'}</p>
+            <p>Records are saved by the school server. Contact your administrator for account support.</p>
             `);
             break;
                case 'backup-export': {
@@ -2339,8 +2317,7 @@ function download(value) {
             close();
             break;
                case 'task-new': {
-          const taskList = api.mode === 'server'
-            ? `
+          const taskList = `
               <section>
                 <h3>Your saved tasks</h3>
                 ${
@@ -2362,8 +2339,7 @@ function download(value) {
                     : empty('No personal tasks yet.')
                 }
               </section>
-            `
-            : '';
+            `;
 
           form(
             'My tasks',
@@ -2482,30 +2458,28 @@ function download(value) {
           ctx.contact = id;
           render();
 
-          if (api.mode === 'server') {
-            const unreadIds = ctx.data.messages
-              .filter(message =>
-                message.from === id &&
-                message.to === ctx.data.user.id &&
-                message.status === 'visible' &&
-                !message.readAt
-              )
-              .map(message => message.id);
+          const unreadIds = ctx.data.messages
+            .filter(message =>
+              message.from === id &&
+              message.to === ctx.data.user.id &&
+              message.status === 'visible' &&
+              !message.readAt
+            )
+            .map(message => message.id);
 
-            for (
-              let offset = 0;
-              offset < unreadIds.length;
-              offset += 200
-            ) {
-              await apply(
-                'message.read',
-                {
-                  to: id,
-                  ids: unreadIds.slice(offset, offset + 200)
-                },
-                ''
-              );
-            }
+          for (
+            let offset = 0;
+            offset < unreadIds.length;
+            offset += 200
+          ) {
+            await apply(
+              'message.read',
+              {
+                to: id,
+                ids: unreadIds.slice(offset, offset + 200)
+              },
+              ''
+            );
           }
 
           const conversation = document.querySelector(
@@ -3028,51 +3002,10 @@ if (
     }
     });
 
-    window.addEventListener('storage', async event => {
-    if (
-        api.mode !== 'demo' ||
-        event.key !== 'casa-soleil-demo-v2' ||
-        !ctx.data
-    ) {
-        return;
-    }
-
-    const originalState = ctx.data;
-    const userId = ctx.data.user.id;
-
-    try {
-        const next = await api.state();
-
-        if (
-        ctx.data !== originalState ||
-        ctx.data?.user.id !== userId
-        ) {
-        return;
-        }
-
-        ctx.data = next;
-
-        // Preserve open editors and their original revisions.
-        if (!modal.open && !editingPage()) render();
-    } catch (err) {
-        if (ctx.data !== originalState) return;
-
-        if (err.status === 401) {
-        ctx.data = null;
-        resetSessionView();
-        close();
-        render();
-        } else {
-        toast(err.message);
-        }
-    }
-    });
-
     async function refreshServerState() {
     if (
         refreshInProgress ||
         !ctx.data ||
-        api.mode !== 'server' ||
         modal.open ||
         editingPage()
     ) {

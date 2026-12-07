@@ -25,7 +25,7 @@ export async function downloadAttachment(file) {
 
     blob = await response.blob();
   } else if (typeof file.data === 'string') {
-    // Retain compatibility with existing local demo attachments.
+    // Retain compatibility with legacy inline attachments.
     blob = new Blob(
       [
         Uint8Array.from(

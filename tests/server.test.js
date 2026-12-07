@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server/index.js';
-import { DEMO_PASSWORD } from '../dist/js/shared/seed.js';
+import { DEMO_PASSWORD } from './fixtures/seed.js';
 
 test('HTTP sessions, CSRF, RBAC, persistence and logout', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'casa-test-'));

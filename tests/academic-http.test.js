@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server/index.js';
-import { DEMO_PASSWORD } from '../dist/js/shared/seed.js';
+import { DEMO_PASSWORD } from './fixtures/seed.js';
 
 test('HTTP academic release, hidden answer keys, score enforcement and restart persistence', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'casa-academic-'));

@@ -1,6 +1,6 @@
 # Academic setup and curriculum guide
 
-This revision updates the real modular web project and its Node API. The published preview remains a separate browser-local demo. Run `npm start` for shared, persistent school records and server-enforced permissions.
+Run the Node service for shared PostgreSQL records and authenticated school accounts.
 
 ## School administrator
 
@@ -37,15 +37,9 @@ Published materials are immutable. **Revise** creates an editable draft. Publish
 
 For a new school year, create new offerings, sections, teacher assignments and enrollment records. Do not rename an old section into a new grade. Activate the new year when ready. Historical enrollment, submissions and grades remain stored; admins can review past-year grades and export records. Curriculum carry-forward is manual in this release.
 
-## Migration and operation
+## Operation
 
-The first load upgrades older records to the academic schema. Legacy class names supply the initial grade number, existing subjects become grade-specific offerings, existing lessons become quarter-1 masters, and existing assignments become already-published releases with their original IDs. Existing submissions, grades and parent links remain. Initial migrated year is **2026–2027**; review these inferred placements and quarters before real use.
-
-The Node server writes `data/school.json.before-academics.bak` before upgrading an existing old-format data file, once. Preserve it along with regular administrator exports. Migration is idempotent. No live production data was imported as part of this revision.
-
-For a clean production instance, use a fresh data directory, `NODE_ENV=production`, and `ADMIN_PASSWORD` (12+ characters), with HTTPS. This starts with only the administrator and empty academic records. Running the static demo alone does not enforce secure permissions; all sample data is in that browser.
-
-Persistence remains the existing atomic JSON store, with attachments embedded in records. This version supports a single Node process on a persistent disk; it does not provision Supabase, relational cloud storage or private object storage. Those deployment changes remain separate infrastructure work. No payment/billing system, live video, proctoring or automated malware scanner is added.
+Use the server configuration in README.md. Sample records used by automated tests live under tests/fixtures/.
 
 ## Main files for manual revisions
 
@@ -55,6 +49,4 @@ Persistence remains the existing atomic JSON store, with attachments embedded in
 - `dist/js/views/academic.js`: assignment and grade displays.
 - `dist/js/app.js`: route and interaction wiring.
 - `src/redesign.css`: responsive academic styles; run `npm run build` after CSS changes.
-- `server/index.js`: authenticated API, migration backup and persistent storage.
-
-Demo comparison: username `student` is Grade 4; `student5demo` is Grade 5. Both use the public sample password `SoleilDemo!2026`. The demo login includes a Grade 5 shortcut. Existing browser samples receive these additional examples without resetting other records.
+- `server/index.js`: authenticated HTTP API.

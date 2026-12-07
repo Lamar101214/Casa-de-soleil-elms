@@ -1,4 +1,4 @@
-import { migrate } from './school.js';
+import { migrate } from '../../dist/js/shared/school.js';
 
 export const DEMO_PASSWORD = 'SoleilDemo!2026';
 

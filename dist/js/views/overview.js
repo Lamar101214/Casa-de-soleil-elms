@@ -951,15 +951,11 @@ export function settings(ctx) {
         `
                   <p class="settings-copy">
             Attendance records are excluded from administrator downloads.
-            ${
-              ctx.api.mode === 'server'
-                ? `Download school records and referenced private
+            Download school records and referenced private
                    attachments. This archive includes password hashes
                    and confidential school data. It is not encrypted.
                    Keep it in protected storage. Browser exports are
-                   limited to 50 MB.`
-                : `Download a copy of this browser's demo records.`
-            }
+                   limited to 50 MB.
           </p>
 
           ${button(
@@ -986,20 +982,12 @@ export function settings(ctx) {
           <dl class="settings-details">
             <dt>Data source</dt>
             <dd>
-              ${
-                ctx.api.mode === 'server'
-                  ? 'School Node server'
-                  : 'Browser demo'
-              }
+              School Node server
             </dd>
 
             <dt>Access</dt>
             <dd>
-              ${
-                ctx.api.mode === 'server'
-                  ? 'Server-enforced roles'
-                  : 'Sample role simulation'
-              }
+              Server-enforced roles
             </dd>
 
             <dt>Portal</dt>
@@ -1007,11 +995,7 @@ export function settings(ctx) {
           </dl>
 
           <p class="muted note">
-            ${
-              ctx.api.mode === 'server'
-                ? 'School data is persisted on your server.'
-                : 'This hosted preview uses sample records in this browser. Use the included Node server for real school operations.'
-            }
+            School data is persisted on your server.
           </p>
         `
       )}

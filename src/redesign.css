@@ -1419,13 +1419,6 @@ dialog::backdrop {
   margin: 20px auto 0;
 }
 
-.demo-credentials {
-  font: 12px / 1.7 Inter, Arial;
-  background: #faf3e5;
-  color: #886e50;
-  padding: 13px;
-  border-radius: 8px;
-}
 
 .login-back {
   font: 13px Inter, Arial;

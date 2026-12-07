@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed } from '../dist/js/shared/seed.js';
+import { seed } from './fixtures/seed.js';
 import { project, mutate, gradeSummary } from '../dist/js/shared/domain.js';
 import { migrate } from '../dist/js/shared/school.js';
 import {
@@ -363,7 +363,7 @@ test('academic pages render for supported roles without missing fields', () => {
     ['s1', [learningPage, subjectsPage]],
     ['s-grade5', [learningPage, subjectsPage]],
   ]) {
-    const ctx = { data: view(d, who), api: { mode: 'demo' } };
+    const ctx = { data: view(d, who) };
     for (const page of pages) {
       const html = page(ctx);
       assert.ok(!html.includes('undefined'), page.name);

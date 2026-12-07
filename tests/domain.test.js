@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed } from '../dist/js/shared/seed.js';
+import { seed } from './fixtures/seed.js';
 import { project, mutate, gradeSummary } from '../dist/js/shared/domain.js';
 
 const user = (d, id) => d.users.find((u) => u.id === id);

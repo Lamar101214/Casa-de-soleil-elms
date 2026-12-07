@@ -1909,17 +1909,7 @@ dialog::backdrop {
   font-size: 22px;
 }
 
-.demo-credentials {
-  font: 12px / 1.5 Atkinson Hyperlegible, Arial;
-  background: #fff5df;
-  border-radius: 5px;
-  padding: 8px;
-  margin-bottom: 14px;
-}
 
-.demo-credentials code {
-  font-family: monospace;
-}
 
 .login-back {
   font: 13px Atkinson Hyperlegible, Arial;
@@ -4564,13 +4554,6 @@ dialog::backdrop {
   margin: 20px auto 0;
 }
 
-.demo-credentials {
-  font: 12px / 1.7 Inter, Arial;
-  background: #faf3e5;
-  color: #886e50;
-  padding: 13px;
-  border-radius: 8px;
-}
 
 .login-back {
   font: 13px Inter, Arial;

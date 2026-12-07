@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed } from '../dist/js/shared/seed.js';
+import { seed } from './fixtures/seed.js';
 import { project } from '../dist/js/shared/domain.js';
 import {
   overview,
@@ -18,7 +18,7 @@ for (const role of ['admin', 'teacher', 'student', 'parent']) {
       db,
       db.users.find((u) => u.role === role)
     );
-    const ctx = { data: d, api: { mode: 'demo' }, route: 'dashboard', month: new Date() };
+    const ctx = { data: d, route: 'dashboard', month: new Date() };
     const html = shell(ctx, overview(ctx));
 
     assert.match(html, /<main/);
@@ -45,7 +45,6 @@ test('directory filters data and escapes account names', () => {
     data: project(db, db.users[0]),
     route: 'students',
     directorySearch: 'onerror',
-    api: { mode: 'demo' },
   };
   const html = directory(ctx);
 
