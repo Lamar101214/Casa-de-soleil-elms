@@ -968,7 +968,10 @@ export function mutate(db, identity, action, payload = {}) {
     check(account.id !== user.id, 'You cannot delete your own account.', 403);
     check(typeof p.confirmUsername === 'string' && p.confirmUsername.trim() === account.username, 'Type the current username exactly to confirm deletion.', 400);
     const links = demoAccountLinks(db,user,account.id);
-    if (links.length) throw Object.assign(new AppError('This account has linked records.',409), {accountLinks:links});
+    if (links.length && !canRemoveWithHistory(db,account)) throw Object.assign(new AppError('This account has linked records.',409), {accountLinks:links});
+    for (const parent of db.users.filter(row => row.children?.includes(account.id))) {
+      parent.children = parent.children.filter(id => id !== account.id);
+    }
     db.users.splice(db.users.indexOf(account),1);
     addAudit(db,user,action,account.id);
     return account.id;
@@ -1193,6 +1196,18 @@ export function gradeSummary(
 
   return summary;
 }
+export function canRemoveWithHistory(db, account) {
+  if (account.active) return false;
+  const years = new Set(db.schoolYears.filter(y => y.active).map(y => y.id));
+  if (account.role === 'student') {
+    return !db.enrollments.some(e => e.studentId === account.id && years.has(e.yearId) &&
+      ['draft','confirmed'].includes(e.status));
+  }
+  return account.role === 'teacher' && !db.classes.some(section => years.has(section.yearId) &&
+    ((section.adviserId || section.teacherId) === account.id || db.teachingAssignments.some(t =>
+      t.sectionId === section.id && t.teacherId === account.id)));
+}
+
 export function demoAccountLinks(db, user, id) {
   check(user?.active && user.role === 'admin','Administrator access required.',403);
   const account = db.users.find(u => u.id === id);

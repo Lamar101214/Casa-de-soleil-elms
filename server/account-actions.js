@@ -93,7 +93,7 @@ export async function saveAccount(client, actor, payload) {
       `
         SELECT id, role, active
         FROM elms.users
-        WHERE id = $1
+        WHERE id = $1 AND deleted_at IS NULL
         FOR UPDATE
       `,
       [accountId]
@@ -149,7 +149,7 @@ export async function saveAccount(client, actor, payload) {
         SELECT id
         FROM elms.users
         WHERE id = ANY($1::text[])
-          AND role = 'student'
+          AND role = 'student' AND deleted_at IS NULL
         FOR SHARE
       `,
       [children]
@@ -250,19 +250,40 @@ export async function deleteAccount(client, actor, payload) {
   if (!actor.active || actor.role !== 'admin') fail('Administrator access required.', 403);
   const id = text(payload.id, 'Account ID', 200);
   if (id === actor.id) fail('You cannot delete your own account.', 403);
-  const result = await client.query('SELECT username, role FROM elms.users WHERE id=$1 FOR UPDATE', [id]);
+  const result = await client.query('SELECT username, role, active FROM elms.users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [id]);
   const account = result.rows[0];
   if (!account) fail('Account no longer exists. Refresh the directory.', 404);
   if ((typeof payload.confirmUsername !== 'string' || payload.confirmUsername.trim() !== account.username)) fail('Type the current username exactly to confirm deletion.', 400);
 
   const links = await accountLinks(client, actor, id);
-  if (links.length) {
+  let preserveHistory = false;
+  if (links.length && !account.active && ['student','teacher'].includes(account.role)) {
+    const current = await client.query(account.role === 'student' ? `
+      SELECT 1 FROM elms.enrollments e JOIN elms.school_years y ON y.id=e.year_id
+      WHERE e.student_id=$1 AND y.active AND e.status IN ('draft','confirmed') LIMIT 1
+    ` : `
+      SELECT 1 FROM elms.sections s JOIN elms.school_years y ON y.id=s.year_id
+      WHERE y.active AND (s.adviser_id=$1 OR EXISTS (
+        SELECT 1 FROM elms.teaching_assignments t WHERE t.section_id=s.id AND t.teacher_id=$1
+      )) LIMIT 1
+    `, [id]);
+    preserveHistory = current.rowCount === 0;
+  }
+  if (links.length && !preserveHistory) {
     const error = new Error('Linked records prevent permanent deletion.');
     throw Object.assign(error, {status:409, accountLinks:links});
   }
 
   await client.query('DELETE FROM elms.sessions WHERE user_id=$1', [id]);
-  await client.query('DELETE FROM elms.users WHERE id=$1', [id]);
+  if (preserveHistory) {
+    await client.query('DELETE FROM elms.parent_students WHERE student_id=$1', [id]);
+    await client.query(`
+      UPDATE elms.users SET deleted_at=now(), username=$2, password_hash='!',
+        email='', must_change_password=false WHERE id=$1
+    `, [id, 'deleted:' + randomUUID()]);
+  } else {
+    await client.query('DELETE FROM elms.users WHERE id=$1', [id]);
+  }
   return {id, details:{username:account.username, role:account.role}};
 }
 

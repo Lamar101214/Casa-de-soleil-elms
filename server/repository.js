@@ -94,7 +94,7 @@ async function readDatabase(client) {
   // Password hashes are intentionally excluded.
   db.users = await readRows(client, `
     SELECT id, username, name, role, active, email, created_at
-    FROM elms.users
+    FROM elms.users WHERE deleted_at IS NULL
     ORDER BY created_at, id
   `);
 

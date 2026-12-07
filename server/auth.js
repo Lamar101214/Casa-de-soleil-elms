@@ -154,7 +154,7 @@ export async function login({
         email,
         password_hash, must_change_password
       FROM elms.users
-      WHERE username = $1
+      WHERE username = $1 AND deleted_at IS NULL
         AND role = $2
       LIMIT 1
     `,

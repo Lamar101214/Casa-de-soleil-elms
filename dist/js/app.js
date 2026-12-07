@@ -25,7 +25,7 @@ import { icon } from './components/icons.js';
     import { studentAssignments } from './views/student.js';
     import { Api } from './api.js';
     import { DEMO_PASSWORD } from './shared/seed.js';
-    import { gradeSummary } from './shared/domain.js';
+    import { gradeSummary, canRemoveWithHistory } from './shared/domain.js';
 
     import {
     ACTIVITY_TABS,
@@ -2585,13 +2585,13 @@ function download(value) {
                 return null;
             });
             if (!checking.isConnected || !modal.open || !links) break;
-            if (links.length) {
+            if (links.length && !canRemoveWithHistory(ctx.data, account)) {
                 showAccountLinks(account, links);
                 break;
             }
             form('Permanently Delete Account', 'delete-account-form',
                 hidden('id', id) +
-                `<p>Delete <strong>${e(account.name)}</strong> (@${e(account.username)})? This permanently removes the account and ends its sessions. Accounts with linked school records must be deactivated.</p>` +
+                `<p>Delete <strong>${e(account.name)}</strong> (@${e(account.username)})? This permanently removes the account and ends its sessions. Existing school history is preserved.</p>` +
                 field('Type ' + account.username + ' to confirm', 'confirmUsername', '', 'text', 'required autocomplete="off"'),
                 '', 'Permanently Delete Account');
             break;

@@ -222,3 +222,33 @@ test('only an administrator can delete a confirmed, unlinked account', () => {
   assert.equal(user(d,'unused'), undefined);
   assert.equal(d.audit.at(-1).action,'user.delete');
 });
+
+test('inactive students can leave the directory while attendance and withdrawal survive', () => {
+  const db = seed();
+  const student = user(db, 's1');
+  student.active = false;
+  const remove = () => mutate(db, user(db, 'a1'), 'user.delete',
+    {id:student.id, confirmUsername:student.username});
+  assert.throws(remove, /linked/);
+  const enrollment = db.enrollments.find(row => row.studentId === student.id);
+  enrollment.status = 'withdrawn';
+  const marks = structuredClone(db.attendance);
+  remove();
+  assert.equal(user(db, student.id), undefined);
+  assert.ok(db.enrollments.includes(enrollment));
+  assert.deepEqual(db.attendance, marks);
+});
+
+test('inactive teachers must hand over current classes before account removal', () => {
+  const db = seed();
+  const teacher = user(db, 't1');
+  teacher.active = false;
+  const remove = () => mutate(db, user(db, 'a1'), 'user.delete',
+    {id:teacher.id, confirmUsername:teacher.username});
+  assert.throws(remove, /linked/);
+  for (const year of db.schoolYears) year.active = false;
+  const assignments = structuredClone(db.teachingAssignments);
+  remove();
+  assert.equal(user(db, teacher.id), undefined);
+  assert.deepEqual(db.teachingAssignments, assignments);
+});
