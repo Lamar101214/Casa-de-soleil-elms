@@ -2112,7 +2112,16 @@ function download(value) {
         case 'notifications': {
             const seen = readKeys(ctx.data.user.id);
             const notices = notifications(ctx.data);
-            open('Notifications', notices.map(item => `<button class="update-row" data-action="read-notice" data-id="${e(item.key)}"><span><strong>${e(item.label)}</strong> · ${seen.has(item.key) ? 'Read' : 'Unread'}<small>${e(item.detail)}</small></span></button>`).join('') || empty('No notifications yet.'));
+            const rows = notices.map(item => {
+                const read = seen.has(item.key);
+                return `<button type="button" class="notice-item" data-read="${read}" data-action="read-notice" data-id="${e(item.key)}">
+                    <span class="notice-copy"><small>${e(item.label)}</small><strong>${e(item.detail)}</strong></span>
+                    <span class="notice-state">${read ? 'Read' : 'Unread'}</span>
+                </button>`;
+            });
+            open('Notifications', rows.length
+                ? '<div class="notice-list">' + rows.join('') + '</div>'
+                : empty('No notifications yet.'));
             break;
         }
         case 'read-notice': {

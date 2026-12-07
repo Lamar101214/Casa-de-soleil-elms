@@ -2655,3 +2655,36 @@ dialog.role-dialog {
   .qa-compact .sidebar .admin-nav-group .nav-item { padding:.45rem; }
   .qa-compact .sidebar .admin-nav-group .nav-item .ui-icon { display:block; }
 }
+
+.notice-list {
+  display: grid;
+  gap: .65rem;
+}
+.notice-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: .9rem 1rem;
+  border: 1px solid #ded8da;
+  border-inline-start: 4px solid #ded8da;
+  border-radius: .75rem;
+  background: white;
+  text-align: start;
+  color: #32252a;
+}
+.notice-copy { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.notice-copy small { color: #695b60; font-size: .78rem; }
+.notice-copy strong { font-size: 1.05rem; line-height: 1.35; }
+.notice-state { flex: none; color: #63575b; font-size: .8rem; }
+.notice-item[data-read="false"] { background: #fcf6f7; border-inline-start-color: #651f38; }
+.notice-item[data-read="false"] .notice-state {
+  border-radius: 1rem;
+  padding: .2rem .55rem;
+  background: #f2dfe5;
+  color: #651f38;
+  font-weight: 700;
+}
+.notice-item:hover { border-color: #986274; }
+.notice-item:focus-visible { outline: 2px solid #651f38; outline-offset: 2px; }
