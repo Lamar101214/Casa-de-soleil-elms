@@ -1,3 +1,4 @@
+import { schoolClock, periodOpen, registerKey } from '../shared/attendance-period.js';
 import {
   e,
   img,
@@ -816,20 +817,6 @@ function attendanceSummary(totals, totalStudents) {
   `;
 }
 
-function canEditAttendance(data, section) {
-  const year = data.schoolYears.find(
-    item => item.id === section.yearId
-  );
-
-  if (!year?.active) return false;
-  if (data.user.role === 'admin') return true;
-
-  return (
-    data.user.role === 'teacher' &&
-    (section.adviserId || section.teacherId) === data.user.id
-  );
-}
-
 function attendanceRow(data, section, student, date, editable) {
   const record = attendanceRecord(data, section, student.id, date);
   const value = record?.status || '';
@@ -869,7 +856,7 @@ function attendanceRow(data, section, student, date, editable) {
   return [
     `
       <span
-        data-attendance-student="${e(student.id)}"
+        ${editable ? 'data-attendance-student="' + e(student.id) + '"' : ''}
         data-attendance-revision="${e(record?.revision ?? 0)}"
       >${e(student.name)}</span>
     `,
@@ -948,7 +935,7 @@ export function classes(ctx) {
         e(item.room || '—'),
         roster.length,
         button(
-          canEditAttendance(d, item) ? 'Take attendance' : 'View class',
+          d.user.role === 'teacher' ? 'Open attendance' : 'View attendance',
           'class-open',
           item.id,
           'btn small'
@@ -970,9 +957,7 @@ export function classes(ctx) {
       </div>
 
       <p class="muted note">
-        Daily attendance is recorded once per section.
-        Section advisers manage attendance; subject teachers can
-        view the classes available to them.
+        Each scheduled class has its own attendance register. Teachers record attendance during their assigned period (Philippine time).
       </p>
 
 
@@ -991,14 +976,40 @@ export function classes(ctx) {
     `;
   }
 
-  const date = ctx.attendanceDate || today();
-  const roster = attendanceRoster(d, section);
-  const totals = attendanceTotals(d, section, roster, date);
-  const editable = canEditAttendance(d, section);
+  const date = ctx.attendanceDate || schoolClock().date;
+  const day = new Date(date + 'T00:00:00Z').getUTCDay();
   const year = d.schoolYears.find(item => item.id === section.yearId);
-
+  const slots = d.teachingAssignments.filter(t => t.sectionId === section.id && t.days.includes(day) &&
+    (d.user.role === 'admin' || t.teacherId === d.user.id));
+  const records = d.attendance.filter(r => (r.sectionId || r.classId) === section.id && r.date === date &&
+    (!r.assignmentId || d.user.role === 'admin' || r.teacherId === d.user.id));
+  const choices = new Map();
+  function addChoice(id, teacher, time, subject) {
+    const key = registerKey(id,teacher,time);
+    const name = d.gradeSubjects.find(s => s.id === subject)?.name || 'Subject';
+    choices.set(key, name + ' · ' + time + ' · ' + (d.users.find(u => u.id === teacher)?.name || 'Teacher'));
+  }
+  for (const r of records) {
+    if (r.assignmentId) addChoice(r.assignmentId,r.teacherId,r.periodTime,r.subjectId);
+    else choices.set('legacy','Historical daily register');
+  }
+  for (const t of slots) addChoice(t.id,t.teacherId,t.time,t.subjectId);
+  const keyOf = t => registerKey(t.id,t.teacherId,t.time);
+  const current = slots.find(t => periodOpen(t,date));
+  const key = choices.has(ctx.periodKey) ? ctx.periodKey : current ? keyOf(current) : choices.keys().next().value;
+  const slot = slots.find(t => keyOf(t) === key);
+  const filtered = records.filter(r => (r.assignmentId ? registerKey(r.assignmentId,r.teacherId,r.periodTime) : 'legacy') === key);
+  const view = {...d,attendance:filtered};
+  const editable = Boolean(year?.active && d.user.role === 'teacher' && slot?.teacherId === d.user.id && periodOpen(slot,date));
+  const roster = attendanceRoster(d,section).filter(u => slot && d.enrollments.some(en => en.studentId === u.id && en.sectionId === section.id && en.status === 'confirmed' &&
+    d.subjectEnrollments.some(se => se.enrollmentId === en.id && se.subjectId === slot.subjectId)));
+  const writableStudents = new Set(roster.map(student => student.id));
+  for (const record of filtered) {
+    if (!roster.some(u => u.id === record.studentId)) roster.push(d.users.find(u => u.id === record.studentId) || {id:record.studentId,name:record.studentId});
+  }
+  const totals = attendanceTotals(view,section,roster,date);
   const rows = roster.map(student =>
-    attendanceRow(d, section, student, date, editable)
+    attendanceRow(view, section, student, date, editable && writableStudents.has(student.id))
   );
 
   const rosterTable = table(
@@ -1016,7 +1027,7 @@ export function classes(ctx) {
         <input
           type="date"
           value="${e(date)}"
-          max="${e(today())}"
+          max="${e(schoolClock().date)}"
           data-action="attendance-date"
         >
       </label>
@@ -1032,16 +1043,17 @@ export function classes(ctx) {
     <p class="muted">
       ${e(year?.name || '')}
       · ${fmt(date)}
-      · Daily section attendance
+      · Philippine time
     </p>
 
+    ${choices.size ? select('Class period','attendancePeriod',[...choices],key,'data-action="attendance-period"') : empty('No scheduled class periods for this date.')}
     ${attendanceSummary(totals, roster.length)}
 
     ${!editable ? `
       <p class="muted note">
         ${!year?.active
           ? 'Attendance for an inactive school year is read-only.'
-          : 'Only the section adviser or an administrator can edit daily attendance.'}
+          : 'Read-only. Only the assigned teacher can record attendance during the scheduled period.'}
       </p>
     ` : ''}
 
@@ -1052,7 +1064,7 @@ export function classes(ctx) {
           <form
             id="attendance-form"
             data-section-id="${e(section.id)}"
-            data-year-id="${e(section.yearId)}"
+            data-year-id="${e(section.yearId)}" data-assignment-id="${e(slot.id)}" data-period-time="${e(timeRange(slot.time).join('-'))}"
             data-attendance-date="${e(date)}"
           >
             <div class="toolbar">

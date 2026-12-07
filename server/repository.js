@@ -389,7 +389,11 @@ async function readDatabase(client) {
         updated_by,
         created_at,
         updated_at
+        , NULL::text AS assignment_id, NULL::text AS subject_id, NULL::text AS teacher_id, NULL::text AS period_time
       FROM elms.attendance
+      UNION ALL
+      SELECT id, student_id, section_id, year_id, grade_id, attendance_date::text, status, remarks, revision, created_by, updated_by, created_at, updated_at, assignment_id, subject_id, teacher_id, period_time
+      FROM elms.period_attendance
       ORDER BY attendance_date, id
     `,
     {

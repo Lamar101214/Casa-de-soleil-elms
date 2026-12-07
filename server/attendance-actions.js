@@ -1,3 +1,5 @@
+import { periodOpen } from '../dist/js/shared/attendance-period.js';
+import { timeRange } from '../dist/js/shared/timetable.js';
 import { randomUUID } from 'node:crypto';
 
 function fail(message, status = 400) {
@@ -24,10 +26,10 @@ export async function saveAttendance(
 ) {
   if (
     !actor?.active ||
-    !['teacher', 'admin'].includes(actor.role)
+    actor.role !== 'teacher'
   ) {
     fail(
-      'Only the section adviser or an administrator can edit attendance.',
+      'Only the scheduled teacher can record attendance.',
       403
     );
   }
@@ -100,34 +102,23 @@ export async function saveAttendance(
     );
   }
 
-  if (
-    actor.role === 'teacher' &&
-    section.adviser_id !== actor.id
-  ) {
-    fail(
-      'Only this section’s adviser or an administrator can edit its daily attendance.',
-      403
-    );
-  }
-
-  const clock = await client.query(
-    `
-      SELECT to_char(
-        clock_timestamp() AT TIME ZONE 'Asia/Manila',
-        'YYYY-MM-DD'
-      ) AS today
-    `
+  const assignmentId = required(payload.assignmentId, 'Teaching assignment');
+  const schedule = await client.query(
+    'SELECT subject_id, teacher_id, days, time_label AS time, clock_timestamp() AS now FROM elms.teaching_assignments WHERE id=$1 AND section_id=$2 AND year_id=$3 FOR SHARE',
+    [assignmentId, sectionId, yearId]
   );
-
-  if (payload.date > clock.rows[0].today) {
-    fail('You cannot record attendance for a future date.');
-  }
+  const slot = schedule.rows[0];
+  if (!slot || slot.teacher_id !== actor.id) fail('Only the teacher assigned to this period can record attendance.',403);
+  if (!periodOpen(slot,payload.date,new Date(slot.now))) fail('Attendance is open only during this scheduled class in Philippine time.',409);
+  const period = timeRange(slot.time).join('-');
+  if (payload.periodTime !== period) fail('The class time changed. Refresh the register.',409);
 
   const roster = await client.query(
     `
       SELECT u.id, u.name
       FROM elms.enrollments en
       JOIN elms.users u ON u.id = en.student_id
+      JOIN elms.subject_enrollments se ON se.enrollment_id=en.id AND se.subject_id=$4
       WHERE en.section_id = $1
         AND en.year_id = $2
         AND en.grade_id = $3
@@ -139,7 +130,7 @@ export async function saveAttendance(
     [
       sectionId,
       yearId,
-      section.grade_id
+      section.grade_id, slot.subject_id
     ]
   );
 
@@ -155,13 +146,13 @@ export async function saveAttendance(
         status,
         remarks,
         revision
-      FROM elms.attendance
+      FROM elms.period_attendance
       WHERE section_id = $1
-        AND attendance_date = $2::date
+        AND attendance_date = $2::date AND assignment_id=$3 AND teacher_id=$4 AND period_time=$5
       ORDER BY student_id
       FOR UPDATE
     `,
-    [sectionId, payload.date]
+    [sectionId, payload.date, assignmentId, actor.id, period]
   );
 
   const existing = new Map(
@@ -268,7 +259,7 @@ export async function saveAttendance(
     if (change.old) {
       const result = await client.query(
         `
-          UPDATE elms.attendance
+          UPDATE elms.period_attendance
           SET
             status = $2,
             remarks = $3,
@@ -299,7 +290,7 @@ export async function saveAttendance(
     } else {
       await client.query(
         `
-          INSERT INTO elms.attendance (
+          INSERT INTO elms.period_attendance (
             id,
             student_id,
             section_id,
@@ -310,7 +301,7 @@ export async function saveAttendance(
             remarks,
             revision,
             created_by,
-            updated_by
+            updated_by, assignment_id, subject_id, teacher_id, period_time
           )
           VALUES (
             $1,
@@ -323,7 +314,7 @@ export async function saveAttendance(
             $8,
             1,
             $9,
-            $9
+            $9, $10, $11, $9, $12
           )
         `,
         [
@@ -335,7 +326,7 @@ export async function saveAttendance(
           payload.date,
           change.status,
           change.remarks,
-          actor.id
+          actor.id, assignmentId, slot.subject_id, period
         ]
       );
 
@@ -346,7 +337,7 @@ export async function saveAttendance(
   return {
     id: sectionId,
     details: {
-      operation: 'attendance saved',
+      operation: 'period attendance saved', assignmentId, period,
       sectionId,
       yearId,
       date: payload.date,

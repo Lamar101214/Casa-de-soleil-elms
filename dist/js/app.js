@@ -1940,7 +1940,7 @@ function download(value) {
 
         const existing = ctx.data.attendance.find(item =>
             item.studentId === studentId &&
-            item.date === formElement.dataset.attendanceDate &&
+            item.date === formElement.dataset.attendanceDate && item.assignmentId === formElement.dataset.assignmentId && item.teacherId === ctx.data.user.id && item.periodTime === formElement.dataset.periodTime &&
             (item.sectionId || item.classId) === formElement.dataset.sectionId &&
             (!item.yearId || item.yearId === formElement.dataset.yearId)
         );
@@ -1970,6 +1970,7 @@ function download(value) {
 
         const payload = {
         sectionId: formElement.dataset.sectionId,
+        assignmentId: formElement.dataset.assignmentId, periodTime: formElement.dataset.periodTime,
         yearId: formElement.dataset.yearId,
         date: formElement.dataset.attendanceDate,
         records
@@ -2164,7 +2165,7 @@ function download(value) {
             <p>Assignments accept answers or PDF, PNG, JPG and TXT files up
             to 2 MB. Ungraded work can be replaced while submissions remain open.</p>
             <p>Save Draft keeps answer text private. Files are saved on submission.</p>
-            <p>Section advisers record daily attendance in Classes.
+            <p>Assigned teachers record attendance during their own scheduled periods in Classes.
             Select statuses and remarks, then Save attendance.</p>
             <p>Parents see linked children. Messages are limited to assigned
             contacts and can be reviewed by administrators.</p>
@@ -2371,10 +2372,11 @@ function download(value) {
     break;
         case 'attendance-own':
             open('Attendance records', table(
-            ['Student', 'Date', 'Status', 'Remarks'],
+            ['Student', 'Date', 'Class period', 'Status', 'Remarks'],
             ctx.data.attendance.map(item => [
                 e(ctx.data.users.find(user => user.id === item.studentId)?.name),
                 fmt(item.date),
+                e(item.periodTime || 'Historical daily record'),
                 e(item.status),
                 e(item.remarks || '—')
             ])
@@ -2634,6 +2636,11 @@ function download(value) {
             render();
             break;
 
+        case 'attendance-period':
+            if (!allowAttendanceLeave()) { element.value = element.dataset.previous || element.querySelector('option[selected]')?.value || ''; break; }
+            ctx.periodKey = element.value;
+            render();
+            break;
         case 'attendance-date': {
             const current = attendanceForm();
 

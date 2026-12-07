@@ -243,7 +243,7 @@ export function overview(ctx) {
         )}
 
         ${metric(
-          'Present today',
+          'Present attendance marks today',
           present,
           `${d.attendance.filter(a => a.date === date).length}
            attendance records today`,
@@ -1062,11 +1062,14 @@ export function reportRows(d, type) {
 
   if (type === 'attendance') {
     return [
-      ['Student', 'Class', 'Date', 'Status'],
+      ['Student', 'Class', 'Date', 'Subject', 'Period', 'Teacher', 'Status'],
       ...d.attendance.map(a => [
         d.users.find(u => u.id === a.studentId)?.name || '',
         d.classes.find(c => c.id === a.classId)?.name || '',
         a.date,
+        d.gradeSubjects.find(s => s.id === a.subjectId)?.name || '',
+        a.periodTime || 'Historical daily record',
+        d.users.find(u => u.id === a.teacherId)?.name || '',
         a.status
       ])
     ];

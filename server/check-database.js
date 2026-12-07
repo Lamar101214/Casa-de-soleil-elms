@@ -25,6 +25,7 @@ const expectedTables = [
   'grade_drafts',
   'quiz_attempts',
   'attendance',
+  'period_attendance',
   'announcements',
   'messages',
   'calendar_events',

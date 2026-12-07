@@ -1,3 +1,5 @@
+import { periodOpen } from './attendance-period.js';
+import { timeRange } from './timetable.js';
 import {
   schoolProjection,
   schoolMutate,
@@ -591,51 +593,12 @@ function saveAttendanceBatch(db, user, payload) {
     409
   );
 
-  check(
-    user.role === 'admin' ||
-    (
-      user.role === 'teacher' &&
-      (section.adviserId || section.teacherId) === user.id
-    ),
-    'Only the section adviser or an administrator can edit attendance.'
-  );
-
+  const slot = db.teachingAssignments.find(t => t.id === payload.assignmentId && t.sectionId === section.id);
+  check(user.role === 'teacher' && slot && slot.teacherId === user.id,'Only the scheduled teacher can record attendance.',403);
   const attendanceDate = payload.date;
-
-  check(
-    typeof attendanceDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(attendanceDate),
-    'Choose a valid attendance date.',
-    400
-  );
-
-  const parsedDate = new Date(`${attendanceDate}T00:00:00Z`);
-
-  check(
-    Number.isFinite(parsedDate.getTime()) &&
-    parsedDate.toISOString().slice(0, 10) === attendanceDate,
-    'Choose a valid attendance date.',
-    400
-  );
-
-  const dateParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Manila',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date());
-
-  const part = type =>
-    dateParts.find(item => item.type === type).value;
-
-  const schoolToday =
-    `${part('year')}-${part('month')}-${part('day')}`;
-
-  check(
-    attendanceDate <= schoolToday,
-    'You cannot record attendance for a future date.',
-    400
-  );
+  check(periodOpen(slot,attendanceDate),'Attendance is open only during this scheduled class in Philippine time.',409);
+  const periodTime = timeRange(slot.time).join('-');
+  check(periodTime === payload.periodTime,'The class time changed. Refresh the register.',409);
 
   check(
     Array.isArray(payload.records) &&
@@ -650,7 +613,7 @@ function saveAttendanceBatch(db, user, payload) {
       .filter(item =>
         item.status === 'confirmed' &&
         item.sectionId === section.id &&
-        item.yearId === section.yearId
+        item.yearId === section.yearId && db.subjectEnrollments.some(se => se.enrollmentId === item.id && se.subjectId === slot.subjectId)
       )
       .map(item => item.studentId)
   );
@@ -715,7 +678,7 @@ function saveAttendanceBatch(db, user, payload) {
 
     const matches = db.attendance.filter(item =>
       item.studentId === student.id &&
-      item.date === attendanceDate &&
+      item.date === attendanceDate && item.assignmentId === slot.id && item.teacherId === user.id && item.periodTime === periodTime &&
       (item.sectionId || item.classId) === section.id &&
       (!item.yearId || item.yearId === section.yearId)
     );
@@ -772,7 +735,7 @@ function saveAttendanceBatch(db, user, payload) {
       classId: section.id,
       sectionId: section.id,
       yearId: section.yearId,
-      date: attendanceDate,
+      date: attendanceDate, assignmentId:slot.id, subjectId:slot.subjectId, teacherId:user.id, periodTime,
       status: change.status,
       remarks: change.remarks,
       revision: (existing?.revision ?? 0) + 1,
@@ -826,6 +789,9 @@ export function project(db, identity) {
   };
 
   const result = legacyProject(view, user);
+  if (user.role === 'admin') result.attendance = db.attendance.slice();
+  if (user.role === 'teacher') result.attendance = result.attendance.filter(row =>
+    !row.assignmentId || row.teacherId === user.id);
 
   result.users = result.users.map(item =>
     item.role === 'student'

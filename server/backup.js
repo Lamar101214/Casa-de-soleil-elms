@@ -28,6 +28,7 @@ const TABLES = [
   'grade_drafts',
   'quiz_attempts',
   'attendance',
+  'period_attendance',
   'announcements',
   'messages',
   'calendar_events',
@@ -102,7 +103,7 @@ export function verifyBackup(archive) {
   if (
     !archive ||
     archive.format !== 'casa-postgres-backup' ||
-    ![1, 2].includes(archive.version) ||
+    ![1, 2, 3].includes(archive.version) ||
     archive.schema !== 'elms'
   ) {
     fail('Unsupported backup format.');
@@ -125,7 +126,7 @@ export function verifyBackup(archive) {
     fail('Invalid backup tables.');
   }
 
-  const inventory = archive.version === 1 ? TABLES.filter(name => name !== 'rooms') : TABLES;
+  const inventory = TABLES.filter(name => (archive.version >= 2 || name !== 'rooms') && (archive.version >= 3 || name !== 'period_attendance'));
   const names = Object.keys(archive.tables);
 
   if (
@@ -402,7 +403,7 @@ export async function createBackup(userId) {
 
     const content = {
       format: 'casa-postgres-backup',
-      version: 2,
+      version: 3,
       schema: 'elms',
       exportedAt: new Date().toISOString(),
       excludedTables: EXCLUDED,
