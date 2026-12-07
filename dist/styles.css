@@ -5833,35 +5833,3 @@ dialog.role-dialog {
 }
 .notice-item:hover { border-color: #986274; }
 .notice-item:focus-visible { outline: 2px solid #651f38; outline-offset: 2px; }
-
-.portal-cover {
-  min-height: 100vh;
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  color: #491f2d;
-  background: #faf7ef;
-}
-.portal-masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: clamp(.65rem, 2vh, 1.4rem) clamp(1rem, 5vw, 6rem);
-  border-bottom: 1px solid #ded5c4;
-}
-.portal-identity { display: flex; align-items: center; gap: .7rem; font: 700 clamp(.96rem, 1.6vw, 1.45rem)/1.2 Cinzel, Georgia, serif; }
-.portal-crest { width: clamp(2.25rem, 4vw, 3.5rem); height: auto; }
-.portal-school-type { display: block; font: 400 clamp(.7rem, 1vw, .9rem)/1.4 Georgia, serif; }
-.portal-masthead button { flex: none; }
-.portal-title-page {
-  display: grid;
-  place-items: center;
-  margin: clamp(.65rem, 2vw, 2rem);
-  padding: 1rem;
-  border: 1px solid #d9cbb0;
-  text-align: center;
-}
-.portal-title-page h1 { margin: 0; font: 400 clamp(2.2rem, 7vw, 7.5rem)/1.08 Georgia, 'Times New Roman', serif; letter-spacing: -.045em; }
-.portal-title-page h1::first-letter { text-transform: uppercase; }
-.portal-title-page em { display: block; color: #784553; }
