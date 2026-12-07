@@ -87,7 +87,15 @@ export function academicSetup(ctx) {
     e(s.name),
   ]);
 
-  const sectionRows = filtered(ctx, d.classes).map((c) => [
+  const gradeNumbers = new Map(d.gradeLevels.map(grade => [
+    grade.id, grade.gradeNumber ?? Number(/^g(\d+)$/.exec(grade.id)?.[1])
+  ]));
+  const sortedSections = filtered(ctx, d.classes).sort((a, b) =>
+    (gradeNumbers.get(a.gradeId) || Infinity) - (gradeNumbers.get(b.gradeId) || Infinity) ||
+    yearName(d, a.yearId).localeCompare(yearName(d, b.yearId), 'en', { numeric: true }) ||
+    a.name.localeCompare(b.name, 'en', { numeric: true })
+  );
+  const sectionRows = sortedSections.map((c) => [
     e(sectionName(d, c.id)),
     e(get(d, 'users', c.adviserId)?.name),
     e(c.room),
