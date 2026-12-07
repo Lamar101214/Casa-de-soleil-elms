@@ -25,7 +25,7 @@ export function home() {
         <section class="features">
           ${img('2:3', 'imgKidsBanner', 'kids-background')}
           <article>
-            <h2>Flexible Study<br>Guides</h2>
+            <h2>Flexible Study <br>Guides</h2>
             <div class="feature-image">${img('2:3', 'imgBookLogo', 'book')}</div>
             <p>Read lessons by subject and quarter and mark the ones you have completed.</p>
           </article>
@@ -35,7 +35,7 @@ export function home() {
             <p>Open activities, complete quizzes, and review feedback from your teacher.</p>
           </article>
           <article>
-            <h2>Class<br>Attendance</h2>
+            <h2>Class <br>Attendance</h2>
             <div class="feature-image">${img('2:3', 'imgHpageLogo3', 'roll')}</div>
             <p>Teachers record daily attendance for their assigned classes.</p>
           </article>
