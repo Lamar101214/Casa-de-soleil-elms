@@ -448,6 +448,8 @@ export function curriculumPage(ctx) {
                 'btn small'
               )}
 
+          ${draft ? '' : button('Reuse in another school year', 'school-reuse', material.id, 'btn small')}
+
           ${material.status !== 'archived'
             ? button(
                 'Archive',
@@ -1639,6 +1641,20 @@ async function click(action, value, el) {
         break;
       }
 
+      case 'school-reuse': {
+        const source = get(d, 'curriculum', value);
+        const targets = d.gradeSubjects.filter(s => s.yearId !== source.yearId);
+        if (!targets.length) {
+          open('Reuse material', '<p>Add a subject offering for the destination school year in Academic Setup first.</p>');
+          break;
+        }
+        f('Reuse in another school year', 'school.material.reuse', h('id', source.id) +
+          `<p>Create an independent draft of <strong>${e(source.title)}</strong>.</p>` +
+          select('Destination subject, grade and school year', 'subjectId',
+            [['', 'Select an offering'], ...targets.map(s => [s.id, offeringName(d, s.id)])], '', 'required') +
+          select('Destination quarter', 'quarter', qOptions, source.quarter));
+        break;
+      }
       case 'school-material': {
         const m = get(d, 'curriculum', value) || {};
         f(
@@ -2009,6 +2025,13 @@ case 'school-publish-selected': {
       ? 'Class release saved.'
       : 'School records saved.'
 );
+
+if (action === 'school.material.reuse') {
+  const target = get(ctx.data, 'gradeSubjects', p.subjectId);
+  Object.assign(ctx, { schoolYear: target.yearId, schoolGrade: target.gradeId,
+    schoolSubject: target.id, schoolQuarter: p.quarter, materialStatus: 'draft' });
+  render();
+}
 
 if (action === 'school.release.save') {
   const release = ctx.data.releases.find(item =>

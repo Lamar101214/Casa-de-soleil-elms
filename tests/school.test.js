@@ -403,3 +403,26 @@ test('new accounts need confirmed enrollment and cannot self-select a class', ()
     })
   );
 });
+test('reuse creates an independent draft for the destination year', () => {
+  const d = seed();
+  const source = d.curriculum.find(m => m.status === 'published');
+  const original = structuredClone(source);
+  const releases = structuredClone(d.releases);
+  const target = { ...d.gradeSubjects[0], id: 'next-offering', yearId: 'next-year' };
+  d.schoolYears.push({id:target.yearId, name:'Next year', active:false});
+  d.gradeSubjects.push(target);
+  const action = 'school.material.reuse';
+  const data = {id:source.id, subjectId:target.id, quarter:3};
+  assert.throws(() => run(d, 't1', action, data));
+  assert.throws(() => run(d, 'a1', action, {...data, subjectId:source.subjectId}));
+  const id = run(d, 'a1', action, data);
+  const draft = d.curriculum.find(m => m.id === id);
+  assert.deepEqual([draft.status, draft.version, draft.yearId, draft.subjectId, draft.quarter],
+    ['draft', 1, target.yearId, target.id, 3]);
+  assert.equal(draft.title, source.title);
+  assert.deepEqual(draft.file, source.file);
+  assert.deepEqual(draft.questions, source.questions);
+  assert.equal(draft.revisionOf, null);
+  assert.deepEqual(source, original);
+  assert.deepEqual(d.releases, releases);
+});

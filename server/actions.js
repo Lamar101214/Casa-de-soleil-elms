@@ -26,6 +26,7 @@ export const supportedActions = [
   'school.enrollment.save',
   'school.material.save',
   'school.material.publish',
+  'school.material.reuse',
   'school.material.revise',
   'school.material.archive',
   'school.release.save',
@@ -358,6 +359,7 @@ export async function runAction(userId, action, payload = {}) {
 
       case 'school.material.save':
       case 'school.material.publish':
+      case 'school.material.reuse':
       case 'school.material.revise':
       case 'school.material.archive': {
         const result = await runMaterialAction(

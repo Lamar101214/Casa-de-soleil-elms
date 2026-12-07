@@ -608,6 +608,23 @@ export async function runMaterialAction(
     };
   }
 
+  if (action === 'school.material.reuse') {
+    const source = await existing(client, p.id);
+    if (source.status === 'draft') fail('Select a published or archived material.', 409);
+    const result = await client.query(
+      'SELECT id, year_id, grade_id FROM elms.grade_subjects WHERE id=$1',
+      [text(p.subjectId, 'Subject offering', 200, true)]
+    );
+    const target = result.rows[0];
+    if (!target || target.year_id === source.year_id) fail('Choose a subject offering in another school year.');
+    const quarter = number(p.quarter, 'quarter', 1, 4);
+    if (!Number.isInteger(quarter)) fail('Quarter must be a whole number.');
+    const copy = { ...source, id: randomUUID(), subject_id: target.id,
+      grade_id: target.grade_id, year_id: target.year_id, quarter_number: quarter };
+    await insert(client, copy, user.id);
+    return { id: copy.id, details: { sourceId: source.id, yearId: target.year_id } };
+  }
+
   if (action === 'school.material.revise') {
     const old = await existing(client, p.id);
 

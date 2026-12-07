@@ -588,6 +588,20 @@ export function schoolMutate(db, u, action, p) {
         if (previous) previous.status = 'archived';
       }
     });
+  } else if (action === 'school.material.reuse') {
+    admin();
+    const source = db.curriculum.find(m => m.id === p.id);
+    fail(source && source.status !== 'draft', 'Select a published or archived material.', 409);
+    const target = subject(p.subjectId);
+    fail(target.yearId !== source.yearId, 'Choose a subject offering in another school year.', 400);
+    const quarter = number(p.quarter, 1, 4, 'Quarter');
+    fail(Number.isInteger(quarter), 'Quarter must be a whole number.', 400);
+    const copy = { ...structuredClone(source), id: id(), status: 'draft', version: 1,
+      revisionOf: null, createdAt: stamp(), createdBy: u.id, yearId: target.yearId,
+      gradeId: target.gradeId, subjectId: target.id, subject: target.name, quarter };
+    delete copy.publishedAt;
+    db.curriculum.push(copy);
+    result = copy.id;
   } else if (action === 'school.material.revise') {
     admin();
     const m = db.curriculum.find((m) => m.id === p.id);
