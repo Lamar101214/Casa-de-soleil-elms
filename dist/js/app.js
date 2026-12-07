@@ -1783,6 +1783,41 @@ import { icon } from './components/icons.js';
         ${button('Generate Temporary Password','generate-password','','btn small')}
         <output class="temporary-preview" aria-live="polite"></output>`;
     }
+    function showAccountLinks(account, links) {
+        const locations = {
+            parent_students:['Parent–student links','students','Students & Parents'],
+            enrollments:['Enrollments','enrollment','Enrollment'],
+            sections:['Section assignments','setup','Academic Setup'],
+            classes:['Class assignments','classes','Classes & Scheduling'],
+            teaching_assignments:['Teaching assignments','classes','Classes & Scheduling'],
+            class_releases:['Class releases','releases','Class Releases'],
+            curriculum_materials:['Curriculum materials','curriculum','Curriculum Library'],
+            attendance:['Daily attendance','classes','Classes & Scheduling'],
+            period_attendance:['Period attendance','classes','Classes & Scheduling'],
+            audit_logs:['Audit history','audit','Activity Log'],
+            messages:['Messages','moderation','Moderation'],
+            announcements:['Announcements','announcements','Announcements'],
+            calendar_events:['Calendar events','calendar','Calendar'],
+            submissions:['Student submissions','reports','Reports'],
+            grade_drafts:['Grade drafts'], quiz_attempts:['Quiz attempts'],
+            assignment_drafts:['Assignment drafts'], lesson_progress:['Lesson progress'],
+            submission_revision_requests:['Revision requests'], tasks:['Personal tasks']
+        };
+        const groups = links.map(item => {
+            const key = item.kind.replace(/[A-Z]/g, ch => '_'+ch.toLowerCase());
+            const [label,route,page] = Object.hasOwn(locations,key) ? locations[key] : [item.kind.replaceAll('_',' ')];
+            const examples = (item.examples || []).map(v => '<li>'+e(v)+'</li>').join('');
+            const parents = (item.parents || []).map(p => button('Edit '+e(p.name)+' (@'+e(p.username)+')','user-edit',p.id,'btn small')).join(' ');
+            return `<section class="event-detail"><h3>${e(label)} (${e(item.count)})</h3>
+              ${examples ? '<ul>'+examples+'</ul>' : ''}
+              ${parents ? '<p>Open the parent account, clear the intended child under Linked children, and save.</p>'+parents : ''}
+              ${route ? button('Open '+e(page),'account-link-page',route,'text-link') : '<p>Retained account history.</p>'}</section>`;
+        }).join('');
+        open('Records linked to '+account.username, '<p>'+e(account.name)+' · '+(account.active?'Active':'Inactive')+
+          '</p><p>Review these links before deleting this account. Deactivation keeps these records. Keep the account inactive when school history must be retained.</p>'+
+          groups + button('Check again','user-delete',account.id,'btn primary'));
+    }
+
     function userForm(id, role) {
     const user = ctx.data.users.find(item => item.id === id) || {
         role: role || 'teacher',
@@ -2530,9 +2565,24 @@ function download(value) {
         case 'user-new':
             userForm(null, ['student', 'parent', 'teacher'].includes(id) ? id : undefined);
             break;
+        case 'account-link-page':
+            close();
+            navigate(id);
+            break;
         case 'user-delete': {
             const account = ctx.data.users.find(row => row.id === id);
             if (!account || !allowDiscard(modal.querySelector('form'))) break;
+            open('Checking linked records','<p role="status">Checking account links…</p>');
+            const checking = modal.querySelector('[role=status]');
+            const links = await api.accountLinks(id).catch(err => {
+                if (checking.isConnected && modal.open) checking.textContent = err.message;
+                return null;
+            });
+            if (!checking.isConnected || !modal.open || !links) break;
+            if (links.length) {
+                showAccountLinks(account, links);
+                break;
+            }
             form('Permanently Delete Account', 'delete-account-form',
                 hidden('id', id) +
                 `<p>Delete <strong>${e(account.name)}</strong> (@${e(account.username)})? This permanently removes the account and ends its sessions. Accounts with linked school records must be deactivated.</p>` +
@@ -2932,6 +2982,10 @@ if (
         if (id === 'login-form' && err.status === 428 && !formElement.elements.newPassword) {
           error.insertAdjacentHTML('beforebegin', field('Choose Your Own Password', 'newPassword', '', 'password', 'minlength="12" maxlength="256" autocomplete="new-password" required'));
           formElement.elements.newPassword.focus();
+        }
+        if (id === 'delete-account-form' && err.accountLinks?.length) {
+            const account = ctx.data.users.find(row => row.id === payload.id);
+            if (account) { showAccountLinks(account,err.accountLinks); return; }
         }
         if (error?.isConnected) {
         error.textContent = err.message;

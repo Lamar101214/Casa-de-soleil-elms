@@ -1,3 +1,4 @@
+import { accountLinks } from './account-actions.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -311,6 +312,11 @@ export function createApp({
 
       const token = requestToken(req);
       const session = await getSession(token);
+      if (url.pathname === '/api/account-links' && req.method === 'GET') {
+        const links = await accountLinks(pool, session.user, url.searchParams.get('id'));
+        json(res, 200, {links});
+        return;
+      }
 
             if (
         url.pathname === '/api/material-file' &&
@@ -442,6 +448,7 @@ export function createApp({
         : 500;
 
       json(res, status, {
+        ...(error.accountLinks ? {accountLinks:error.accountLinks} : {}),
         error: error.status
           ? error.message
           : 'Server error. Please try again.'

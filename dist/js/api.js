@@ -7,7 +7,7 @@ import {
 } from './shared/seed.js';
 
 import {
-  project,
+  demoAccountLinks, project,
   mutate
 } from './shared/domain.js';
 
@@ -126,12 +126,19 @@ async init() {
       const error = new Error(
         data?.error || 'Request failed.'
       );
+      if (Array.isArray(data?.accountLinks)) error.accountLinks = data.accountLinks;
 
       error.status = response.status;
       throw error;
     }
 
     return data;
+  }
+
+  async accountLinks(id) {
+    if (this.mode === 'server') return (await this.request('account-links?id='+encodeURIComponent(id))).links;
+    const db = this.read();
+    return demoAccountLinks(db, db.users.find(u => u.id === this.userId), id);
   }
 
   async login(username, password, role, newPassword) {

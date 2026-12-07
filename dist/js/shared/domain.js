@@ -966,15 +966,8 @@ export function mutate(db, identity, action, payload = {}) {
     check(account, 'Account no longer exists. Refresh the directory.', 404);
     check(account.id !== user.id, 'You cannot delete your own account.', 403);
     check(typeof p.confirmUsername === 'string' && p.confirmUsername.trim() === account.username, 'Type the current username exactly to confirm deletion.', 400);
-    const ownerKeys = new Set(['actorId','adviserId','teacherId','studentId','userId','ownerId','authorId','creatorId','graderId','senderId','recipientId','from','to','createdBy','updatedBy','publishedBy','moderatedBy','requestedBy','previousGraderId']);
-    function referencesAccount(row) {
-      if (!row || typeof row !== 'object') return false;
-      return Object.entries(row).some(([key,value]) =>
-        (ownerKeys.has(key) && value === account.id) || referencesAccount(value));
-    }
-    const linked = account.classId || account.children?.length || db.users.some(u => u.children?.includes(account.id)) ||
-      Object.entries(db).some(([key,rows]) => key !== 'users' && Array.isArray(rows) && rows.some(referencesAccount));
-    check(!linked, 'This account has linked records. Deactivate it to preserve its history.', 409);
+    const links = demoAccountLinks(db,user,account.id);
+    if (links.length) throw Object.assign(new AppError('This account has linked records.',409), {accountLinks:links});
     db.users.splice(db.users.indexOf(account),1);
     addAudit(db,user,action,account.id);
     return account.id;
@@ -1198,4 +1191,25 @@ export function gradeSummary(
     : null;
 
   return summary;
+}
+export function demoAccountLinks(db, user, id) {
+  check(user?.active && user.role === 'admin','Administrator access required.',403);
+  const account = db.users.find(u => u.id === id);
+  check(account,'Account no longer exists.',404);
+    const ownerKeys = new Set(['actorId','adviserId','teacherId','studentId','userId','ownerId','authorId','creatorId','graderId','senderId','recipientId','from','to','createdBy','updatedBy','publishedBy','moderatedBy','requestedBy','previousGraderId']);
+    function referencesAccount(row) {
+      if (!row || typeof row !== 'object') return false;
+      return Object.entries(row).some(([key,value]) =>
+        (ownerKeys.has(key) && value === account.id) || referencesAccount(value));
+    }
+  const links = [];
+  const parents = db.users.filter(u => u.children?.includes(id) || (u.id === id && u.children?.length));
+  if (parents.length) links.push({kind:'parent_students',count:parents.reduce((n,p) => n+(p.id===id?p.children.length:1),0),parents:parents.map(({id,name,username})=>({id,name,username}))});
+  if (account.classId) links.push({kind:'sections',count:1});
+  for (const [kind,rows] of Object.entries(db)) {
+    if (kind === 'users' || !Array.isArray(rows)) continue;
+    const count = rows.filter(referencesAccount).length;
+    if (count) links.push({kind,count});
+  }
+  return links;
 }

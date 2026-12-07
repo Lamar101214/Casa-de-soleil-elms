@@ -255,10 +255,24 @@ export async function deleteAccount(client, actor, payload) {
   if (!account) fail('Account no longer exists. Refresh the directory.', 404);
   if ((typeof payload.confirmUsername !== 'string' || payload.confirmUsername.trim() !== account.username)) fail('Type the current username exactly to confirm deletion.', 400);
 
+  const links = await accountLinks(client, actor, id);
+  if (links.length) {
+    const error = new Error('Linked records prevent permanent deletion.');
+    throw Object.assign(error, {status:409, accountLinks:links});
+  }
+
+  await client.query('DELETE FROM elms.sessions WHERE user_id=$1', [id]);
+  await client.query('DELETE FROM elms.users WHERE id=$1', [id]);
+  return {id, details:{username:account.username, role:account.role}};
+}
+
+export async function accountLinks(client, actor, id) {
+  if (!actor?.active || actor.role !== 'admin') fail('Administrator access required.', 403);
+  id = text(id, 'Account ID', 200);
   // Check both declared foreign keys (including cascading ones) and school
   // ownership columns used by deployments without a declared foreign key.
   const references = await client.query(`
-    SELECT DISTINCT format('%I.%I', n.nspname, t.relname) AS relation, quote_ident(a.attname) AS column_name
+    SELECT DISTINCT n.nspname AS schema, t.relname AS name, format('%I.%I', n.nspname, t.relname) AS relation, quote_ident(a.attname) AS column_name
     FROM pg_class t
     JOIN pg_namespace n ON n.oid=t.relnamespace
     JOIN pg_attribute a ON a.attrelid=t.oid
@@ -270,15 +284,35 @@ export async function deleteAccount(client, actor, payload) {
   `, [['actor_id','adviser_id','author_id','created_by','grader_id','moderated_by',
     'owner_id','parent_id','previous_grader_id','published_by','recipient_id','requested_by',
     'sender_id','student_id','teacher_id','updated_by','user_id']]);
-  if (references.rows.length) {
-    const checks = references.rows.map(row =>
-      `EXISTS (SELECT 1 FROM ${row.relation} WHERE ${row.column_name}::text=$1)`
-    );
-    const linked = await client.query('SELECT ' + checks.join(' OR ') + ' AS linked', [id]);
-    if (linked.rows[0].linked) fail('This account has linked records. Deactivate it to preserve its history.', 409);
+  const tables = new Map();
+  for (const row of references.rows) {
+    if (!tables.has(row.relation)) tables.set(row.relation, {key:row.schema === 'elms' ? row.name : row.relation, columns:[]});
+    tables.get(row.relation).columns.push(row.column_name);
   }
-
-  await client.query('DELETE FROM elms.sessions WHERE user_id=$1', [id]);
-  await client.query('DELETE FROM elms.users WHERE id=$1', [id]);
-  return {id, details:{username:account.username, role:account.role}};
+  if (!tables.size) return [];
+  const params = [id];
+  const counts = [];
+  for (const [relation,table] of tables) {
+    params.push(table.key);
+    const matches = table.columns.map(col => col + '::text=$1').join(' OR ');
+    counts.push(`SELECT $${params.length}::text AS kind, count(*)::int AS count FROM ${relation} WHERE ${matches} HAVING count(*)>0`);
+  }
+  const links = (await client.query(counts.join(' UNION ALL ')+' ORDER BY kind', params)).rows;
+  const family = links.find(item => item.kind === 'parent_students');
+  if (family) {
+    family.parents = (await client.query(`
+      SELECT DISTINCT p.id,p.name,p.username FROM elms.parent_students link
+      JOIN elms.users p ON p.id=link.parent_id WHERE link.student_id=$1 OR link.parent_id=$1 ORDER BY p.name,p.id
+    `,[id])).rows;
+  }
+  const enrollment = links.find(item => item.kind === 'enrollments');
+  if (enrollment) {
+    enrollment.examples = (await client.query(`
+      SELECT concat_ws(' · ',y.name,s.name,en.status) AS label
+      FROM elms.enrollments en LEFT JOIN elms.sections s ON s.id=en.section_id
+      LEFT JOIN elms.school_years y ON y.id=en.year_id WHERE en.student_id=$1
+      ORDER BY y.name DESC,s.name LIMIT 5
+    `,[id])).rows.map(r => r.label);
+  }
+  return links;
 }
