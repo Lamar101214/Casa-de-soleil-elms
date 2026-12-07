@@ -117,7 +117,7 @@ export function academicSetup(ctx) {
     years: ['School Years', () => button('Add School Year', 'school-year') + table(['School Year', 'Quarter', 'Status', 'Actions'], yearRows)],
     grades: ['Grade Levels', () => table(['Grade Level', 'Actions'], gradeRows)],
     subjects: ['Subject Offerings', () => button('Add Subject Offering', 'school-subject') + filters(ctx, false) + table(['School Year', 'Grade Level', 'Subject'], subjectRows)],
-    rooms: ['Rooms', () => button('Add Room','school-room') + table(['Room Name'], (d.rooms || []).map(name => [e(name)]))],
+    rooms: ['Rooms', () => button('Add Room','school-room') + table(['Room Name', 'Actions'], (d.rooms || []).map(name => [e(name), button('Edit', 'school-room', name, 'btn small')]))],
     sections: ['Sections', () => button('Add Section', 'school-section') + filters(ctx, false) + table(['Section', 'Adviser', 'Room', 'Actions'], sectionRows)],
     teaching: ['Teaching Assignments', () => button('Assign Teacher', 'school-teaching') + '<div class="board-editor-host"></div>' + filters(ctx, false) + table(['Section', 'Subject', 'Teacher', 'Teaching Days', 'Time', 'Room', 'Actions'], teachingRows)],
     weights: ['Grading Weights', () => panel('Quarterly Grades', `<p>Written ${d.gradeWeights.written}% · Exam ${d.gradeWeights.exam}% · Performance ${d.gradeWeights.performance}%</p>` + button('Edit Weights', 'school-weights'))]
@@ -1541,7 +1541,8 @@ async function click(action, value, el) {
 
     switch (action) {
       case 'school-room':
-        f('Add Room', 'school.room.save', field('Room Name','name','','text','required maxlength="200"'));
+        f(value ? 'Edit Room' : 'Add Room', 'school.room.save',
+          h('originalName', value) + field('Room Name', 'name', value || '', 'text', 'required maxlength="200"'));
         break;
       case 'school-year': {
         const v = get(d, 'schoolYears', value) || {};

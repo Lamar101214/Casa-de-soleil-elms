@@ -373,8 +373,18 @@ export function schoolMutate(db, u, action, p) {
     admin();
     const room = req(p.name,'Room name');
     db.rooms ||= [...new Set([...db.classes,...db.teachingAssignments].map(r => r.room).filter(Boolean))];
-    fail(!db.rooms.some(name => name.toLowerCase() === room.toLowerCase()), 'This room already exists.', 409);
-    db.rooms.push(room);
+    const original = p.originalName;
+    if (original) fail(db.rooms.includes(original), 'This room has changed. Refresh the room list.', 409);
+    fail(room.length <= 200, 'Room name must be at most 200 characters.', 400);
+    fail(!db.rooms.some(name => name !== original && name.trim().toLowerCase() === room.toLowerCase()), 'This room already exists.', 409);
+    if (original) {
+      db.rooms[db.rooms.indexOf(original)] = room;
+      for (const record of [...db.classes, ...db.teachingAssignments]) {
+        if (record.room?.trim().toLowerCase() === original.toLowerCase()) record.room = room;
+      }
+    } else {
+      db.rooms.push(room);
+    }
     result = room;
   } else if (action === 'school.year.save') {
     admin();

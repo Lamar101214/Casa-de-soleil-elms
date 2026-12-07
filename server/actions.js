@@ -228,7 +228,15 @@ export async function runAction(userId, action, payload = {}) {
       
       case 'school.room.save': {
         const room = requiredText(payload.name, 'Room name');
-        await client.query('INSERT INTO elms.rooms(name) VALUES ($1)', [room]);
+        if (payload.originalName) {
+          const original = requiredText(payload.originalName, 'Original room name');
+          const renamed = await client.query('UPDATE elms.rooms SET name=$1 WHERE name=$2', [room, original]);
+          if (!renamed.rowCount) fail('This room has changed. Refresh the room list.', 409);
+          await client.query('UPDATE elms.sections SET room=$1 WHERE lower(btrim(room))=lower($2)', [room, original]);
+          await client.query('UPDATE elms.teaching_assignments SET room=$1 WHERE lower(btrim(room))=lower($2)', [room, original]);
+        } else {
+          await client.query('INSERT INTO elms.rooms(name) VALUES ($1)', [room]);
+        }
         targetId = room;
         details = {name: room};
         break;
