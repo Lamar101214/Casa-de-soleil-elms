@@ -965,7 +965,7 @@ export function mutate(db, identity, action, payload = {}) {
     const account = db.users.find(row => row.id === p.id);
     check(account, 'Account no longer exists. Refresh the directory.', 404);
     check(account.id !== user.id, 'You cannot delete your own account.', 403);
-    check(p.confirmUsername === account.username, 'Type the current username exactly to confirm deletion.', 400);
+    check(typeof p.confirmUsername === 'string' && p.confirmUsername.trim() === account.username, 'Type the current username exactly to confirm deletion.', 400);
     const ownerKeys = new Set(['actorId','adviserId','teacherId','studentId','userId','ownerId','authorId','creatorId','graderId','senderId','recipientId','from','to','createdBy','updatedBy','publishedBy','moderatedBy','requestedBy','previousGraderId']);
     function referencesAccount(row) {
       if (!row || typeof row !== 'object') return false;

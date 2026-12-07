@@ -2698,6 +2698,9 @@ function download(value) {
       }
       return;
     }
+    if (element.matches('#delete-account-form [name="confirmUsername"]')) {
+        element.form.querySelector('.form-error').textContent = '';
+    }
     const editor = element.closest('form');
     if (editor && !['attendance-form', 'login-form'].includes(editor.id)) editor.dataset.unsaved = 'true';
 

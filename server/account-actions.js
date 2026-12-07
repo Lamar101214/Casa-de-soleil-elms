@@ -253,7 +253,7 @@ export async function deleteAccount(client, actor, payload) {
   const result = await client.query('SELECT username, role FROM elms.users WHERE id=$1 FOR UPDATE', [id]);
   const account = result.rows[0];
   if (!account) fail('Account no longer exists. Refresh the directory.', 404);
-  if (payload.confirmUsername !== account.username) fail('Type the current username exactly to confirm deletion.', 400);
+  if ((typeof payload.confirmUsername !== 'string' || payload.confirmUsername.trim() !== account.username)) fail('Type the current username exactly to confirm deletion.', 400);
 
   // Check both declared foreign keys (including cascading ones) and school
   // ownership columns used by deployments without a declared foreign key.

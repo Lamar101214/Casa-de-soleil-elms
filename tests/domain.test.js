@@ -208,7 +208,8 @@ test('only an administrator can delete a confirmed, unlinked account', () => {
   assert.throws(() => remove(admin,admin), /your own/);
   assert.throws(() => remove(admin,unused,'wrong'), /username/);
   assert.throws(() => remove(admin,user(d,'s1')), /linked/);
-  remove(admin,unused);
+  assert.throws(() => remove(admin,unused,'dupli cate'), /username/);
+  remove(admin,unused,'  duplicate\u00a0');
   assert.equal(user(d,'unused'), undefined);
   assert.equal(d.audit.at(-1).action,'user.delete');
 });
