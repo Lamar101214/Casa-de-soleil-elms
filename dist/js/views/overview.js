@@ -211,7 +211,7 @@ export function overview(ctx) {
         '',
         'btn primary'
       )
-    ) + adminReadiness(ctx) + `
+    ) + `
       <div class="metrics">
         ${metric(
           'Enrolled students',
@@ -240,6 +240,8 @@ export function overview(ctx) {
         )}
 
       </div>
+
+      ${adminReadiness(ctx)}
 
       <div class="overview-columns">
         <div class="overview-primary">
