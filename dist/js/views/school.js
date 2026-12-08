@@ -85,6 +85,7 @@ export function academicSetup(ctx) {
     e(yearName(d, s.yearId)),
     e(gradeName(d, s.gradeId)),
     e(s.name),
+    button('Edit', 'school-subject', s.id, 'btn small'),
   ]);
 
   const gradeNumbers = new Map(d.gradeLevels.map(grade => [
@@ -116,7 +117,7 @@ export function academicSetup(ctx) {
   const sections = {
     years: ['School Years', () => button('Add School Year', 'school-year') + table(['School Year', 'Quarter', 'Status', 'Actions'], yearRows)],
     grades: ['Grade Levels', () => table(['Grade Level', 'Actions'], gradeRows)],
-    subjects: ['Subject Offerings', () => button('Add Subject Offering', 'school-subject') + filters(ctx, false) + table(['School Year', 'Grade Level', 'Subject'], subjectRows)],
+    subjects: ['Subject Offerings', () => button('Add Subject Offering', 'school-subject') + filters(ctx, false) + table(['School Year', 'Grade Level', 'Subject', 'Actions'], subjectRows)],
     rooms: ['Rooms', () => button('Add Room','school-room') + table(['Room Name', 'Actions'], (d.rooms || []).map(name => [e(name), button('Edit', 'school-room', name, 'btn small')]))],
     sections: ['Sections', () => button('Add Section', 'school-section') + filters(ctx, false) + table(['Section', 'Adviser', 'Room', 'Actions'], sectionRows)],
     teaching: ['Teaching Assignments', () => button('Assign Teacher', 'school-teaching') + '<div class="board-editor-host"></div>' + filters(ctx, false) + table(['Section', 'Subject', 'Teacher', 'Teaching Days', 'Time', 'Room', 'Actions'], teachingRows)],
@@ -1565,9 +1566,16 @@ async function click(action, value, el) {
         break;
       }
 
-      case 'school-subject':
-        f('Subject offering', 'school.subject.save', yearGrade({}) + field('Subject name', 'name', '', 'text', 'required'));
+      case 'school-subject': {
+        const offering = get(d, 'gradeSubjects', value);
+        const context = offering
+          ? h('id', offering.id) + h('yearId', offering.yearId) + h('gradeId', offering.gradeId) +
+            `<p>${e(yearName(d, offering.yearId))} · ${e(gradeName(d, offering.gradeId))}</p>`
+          : yearGrade({});
+        f(offering ? 'Edit subject offering' : 'Add subject offering', 'school.subject.save',
+          context + field('Subject name', 'name', offering?.name || '', 'text', 'required maxlength="200"'));
         break;
+      }
 
       case 'school-section': {
         const v = get(d, 'classes', value) || {};

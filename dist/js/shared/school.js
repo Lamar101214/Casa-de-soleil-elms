@@ -411,13 +411,18 @@ export function schoolMutate(db, u, action, p) {
   } else if (action === 'school.subject.save') {
     admin();
     fail(db.schoolYears.some((y) => y.id === p.yearId) && db.gradeLevels.some((g) => g.id === p.gradeId), 'Select year and grade.', 400);
+    const old = db.gradeSubjects.find(s => s.id === p.id);
+    if (p.id) fail(old && old.yearId === p.yearId && old.gradeId === p.gradeId,
+      'Subject offering has changed. Refresh the list.', 409);
     const name = req(p.name, 'Subject');
     fail(
-      !db.gradeSubjects.some((g) => g.yearId === p.yearId && g.gradeId === p.gradeId && g.name.toLowerCase() === name.toLowerCase()),
+      !db.gradeSubjects.some((g) => g.id !== old?.id && g.yearId === p.yearId && g.gradeId === p.gradeId && g.name.trim().toLowerCase() === name.toLowerCase()),
       'Subject already exists for this year and grade.',
       409
     );
-    db.gradeSubjects.push({ id: (result = id()), yearId: p.yearId, gradeId: p.gradeId, name });
+    result = old?.id || id();
+    if (old) old.name = name;
+    else db.gradeSubjects.push({ id: result, yearId: p.yearId, gradeId: p.gradeId, name });
   } else if (action === 'school.section.save') {
     admin();
     fail(db.schoolYears.some((y) => y.id === p.yearId) && db.gradeLevels.some((g) => g.id === p.gradeId), 'Select year and grade.', 400);

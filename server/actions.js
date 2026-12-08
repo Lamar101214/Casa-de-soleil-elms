@@ -627,20 +627,28 @@ export async function runAction(userId, action, payload = {}) {
           fail('Select an existing school year and grade.');
         }
 
-        targetId = randomUUID();
-
-        await client.query(
-          `
-            INSERT INTO elms.grade_subjects (
-              id,
-              year_id,
-              grade_id,
-              name
-            )
-            VALUES ($1, $2, $3, $4)
-          `,
-          [targetId, yearId, gradeId, name]
+        const existingId = payload.id ? requiredText(payload.id, 'Subject offering') : null;
+        const duplicate = await client.query(
+          `SELECT id FROM elms.grade_subjects
+           WHERE year_id=$1 AND grade_id=$2 AND lower(btrim(name))=lower($3)
+             AND id IS DISTINCT FROM $4`,
+          [yearId, gradeId, name, existingId]
         );
+        if (duplicate.rowCount) fail('Subject already exists for this year and grade.', 409);
+
+        targetId = existingId || randomUUID();
+        if (existingId) {
+          const updated = await client.query(
+            'UPDATE elms.grade_subjects SET name=$1 WHERE id=$2 AND year_id=$3 AND grade_id=$4',
+            [name, existingId, yearId, gradeId]
+          );
+          if (!updated.rowCount) fail('Subject offering has changed. Refresh the list.', 409);
+        } else {
+          await client.query(
+            'INSERT INTO elms.grade_subjects (id, year_id, grade_id, name) VALUES ($1,$2,$3,$4)',
+            [targetId, yearId, gradeId, name]
+          );
+        }
 
         details = {
           yearId,
