@@ -1,5 +1,5 @@
 import { adminReadiness } from './admin-readiness.js';
-import { formatScheduleTime } from '../shared/timetable.js';
+import { formatScheduleTime, timeRange } from '../shared/timetable.js';
 import {
   e,
   button,
@@ -176,6 +176,46 @@ function progressByQuarter(d) {
 function deadlinePanel(work,submitted) {
   return panel('Upcoming Work and Revisions', '',
             workDeadlines(work,submitted).slice(0, 6).map(item => `<p><strong>${e(item.title)}</strong> · ${e(item.label)} · ${fmt(item.due)}</p>`).join('') || empty('No pending work for this learner.'));
+}
+
+function teacherTimetable(d) {
+  const year = d.schoolYears.find(y => y.active);
+  const sections = new Map(d.classes.filter(c => year && c.yearId === year.id).map(c => [c.id, c]));
+  const periods = new Map();
+  const unscheduled = [];
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const visibleDays = new Set([1, 2, 3, 4, 5]);
+  for (const assignment of d.teachingAssignments) {
+    const section = sections.get(assignment.sectionId);
+    if (!section || assignment.teacherId !== d.user.id) continue;
+    const subject = d.gradeSubjects.find(s => s.id === assignment.subjectId);
+    const grade = d.gradeLevels.find(g => g.id === section.gradeId);
+    const room = assignment.room || section.room;
+    const card = `<div class="board-slot"><strong>${e(subject?.name || 'Subject')}</strong>
+      <small>${e([grade?.name, section.name].filter(Boolean).join(' · '))}</small>
+      <small>${room ? 'Room ' + e(room) : 'Room pending'}</small></div>`;
+    const range = timeRange(assignment.time);
+    const weekdays = (assignment.days || []).map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 6);
+    if (!range || !weekdays.length) {
+      unscheduled.push(card);
+      continue;
+    }
+    const period = range.join('–');
+    if (!periods.has(period)) periods.set(period, new Map());
+    const slots = periods.get(period);
+    for (const day of new Set(weekdays)) {
+      visibleDays.add(day);
+      slots.set(day, (slots.get(day) || '') + card);
+    }
+  }
+  const columns = [1, 2, 3, 4, 5, 6, 0].filter(day => visibleDays.has(day));
+  const rows = [...periods.keys()].sort().map(period => [
+    formatScheduleTime(period), ...columns.map(day => periods.get(period).get(day) || '—')
+  ]);
+  const grid = rows.length ? table(['Time', ...columns.map(day => days[day])], rows) : '';
+  const pending = unscheduled.length ? '<h4>Schedule pending</h4>' + unscheduled.join('') : '';
+  return panel('My weekly timetable', [year?.name, 'Philippine time'].filter(Boolean).map(e).join(' · '),
+    (grid + pending) || empty('No teaching periods assigned for the active school year.'));
 }
 
 export function overview(ctx) {
@@ -557,6 +597,8 @@ export function overview(ctx) {
             )
       }
     </div>
+
+    ${role === 'teacher' ? teacherTimetable(d) : ''}
 
     <div class="overview-columns">
       <div>

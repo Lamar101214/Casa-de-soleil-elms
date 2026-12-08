@@ -74,3 +74,21 @@ test('admin navigation groups contain every route once and highlight the current
   ]);
   assert.match(nav, /href="#classes" aria-current="page"/);
 });
+
+test('teacher overview timetable shows only own current sections in clock order', () => {
+  const db = seed();
+  const d = project(db, db.users.find(u => u.role === 'teacher'));
+  const section = d.classes.find(c => c.yearId === d.schoolYears.find(y => y.active).id);
+  const base = {teacherId:d.user.id, sectionId:section.id, subjectId:d.gradeSubjects[0].id, days:[1,6]};
+  d.teachingAssignments = [
+    {...base,time:'13:00–14:00',room:'Afternoon'},
+    {...base,time:'9:00 am to 10:00 am',room:'Morning'},
+    {...base,teacherId:'other',time:'11:00–12:00',room:'Other teacher'},
+    {...base,sectionId:'past',time:'12:00–13:00',room:'Past section'}
+  ];
+  const html = overview({data:d,month:new Date()}).split('My weekly timetable')[1].split('</section>')[0];
+  assert.match(html, /Saturday/);
+  assert.ok(html.indexOf('9:00 AM') >= 0 && html.indexOf('9:00 AM') < html.indexOf('1:00 PM'));
+  assert.match(html, /Room Morning/);
+  assert.doesNotMatch(html, /Other teacher|Past section/);
+});
