@@ -1,0 +1,45 @@
+-- Isolated HTTP test database. This fixture is not a deployment migration.
+CREATE SCHEMA elms;
+SET search_path TO elms;
+CREATE TABLE users (id text PRIMARY KEY, username text UNIQUE, name text, role text, active boolean DEFAULT true, email text, password_hash text, must_change_password boolean DEFAULT false, created_at timestamptz DEFAULT now(), deleted_at timestamptz, learner_reference text, birth_date date, gender text);
+CREATE TABLE sessions (token_hash text PRIMARY KEY, user_id text REFERENCES users, csrf_token text, expires_at timestamptz);
+CREATE TABLE login_attempts (key_hash text PRIMARY KEY, attempt_count int, window_ends_at timestamptz);
+CREATE TABLE school_years (id text PRIMARY KEY, name text, active boolean, current_quarter int, starts_on date, ends_on date, created_at timestamptz DEFAULT now());
+CREATE TABLE grade_levels (id text PRIMARY KEY, grade_number int, name text, created_at timestamptz DEFAULT now());
+CREATE TABLE grade_subjects (id text PRIMARY KEY, year_id text, grade_id text, name text);
+CREATE TABLE sections (id text PRIMARY KEY, year_id text, grade_id text, name text, adviser_id text);
+CREATE TABLE teaching_assignments (id text PRIMARY KEY, year_id text DEFAULT 'year', section_id text, teacher_id text, subject_id text, created_at timestamptz DEFAULT now());
+CREATE TABLE enrollments (id text PRIMARY KEY, student_id text, section_id text, grade_id text, year_id text, status text, created_at timestamptz DEFAULT now());
+CREATE TABLE subject_enrollments (enrollment_id text, subject_id text, year_id text, grade_id text);
+CREATE TABLE curriculum_materials (id text PRIMARY KEY, year_id text, grade_id text, subject_id text, quarter_number int, title text, kind text, status text, max_score numeric, questions jsonb, version int DEFAULT 1, created_at timestamptz DEFAULT now());
+CREATE TABLE class_releases (id text PRIMARY KEY, material_id text, subject_id text, year_id text, grade_id text, section_id text, teacher_id text, snapshot jsonb, opens_at timestamptz, due_at timestamptz, closes_at timestamptz, allow_late boolean, attempt_limit int, time_limit_minutes int, status text, created_at timestamptz DEFAULT now());
+CREATE TABLE submissions (id text PRIMARY KEY, release_id text, student_id text, answer_text text, version int, submitted_at timestamptz, attachment jsonb, score numeric, feedback text, grader_id text, graded_at timestamptz, UNIQUE(release_id,student_id));
+CREATE TABLE submission_history (id text PRIMARY KEY, submission_id text, version int, answer_text text, attachment jsonb, submitted_at timestamptz, UNIQUE(submission_id,version));
+CREATE TABLE submission_revision_requests (id text PRIMARY KEY, submission_id text, status text, requested_at timestamptz);
+CREATE TABLE quiz_attempts (id text PRIMARY KEY, release_id text, student_id text, attempt_number int, started_at timestamptz, expires_at timestamptz, answers jsonb, score numeric, finished_at timestamptz);
+CREATE TABLE grade_drafts (id text PRIMARY KEY, submission_id text, grader_id text, updated_at timestamptz);
+CREATE TABLE assignment_drafts (id text PRIMARY KEY, release_id text, student_id text, created_at timestamptz);
+CREATE TABLE attendance (id text PRIMARY KEY, student_id text, section_id text, year_id text, grade_id text, attendance_date date, status text, remarks text, revision int, created_by text, updated_by text, created_at timestamptz, updated_at timestamptz);
+CREATE TABLE period_attendance (LIKE attendance INCLUDING ALL, assignment_id text, subject_id text, teacher_id text, period_time text);
+CREATE TABLE parent_students (parent_id text, student_id text);
+CREATE TABLE rooms (name text PRIMARY KEY);
+CREATE TABLE quarters (id int PRIMARY KEY);
+CREATE TABLE lesson_progress (student_id text, material_id text, completed_at timestamptz);
+CREATE TABLE announcements (id text PRIMARY KEY, created_at timestamptz);
+CREATE TABLE messages (id text PRIMARY KEY, created_at timestamptz);
+CREATE TABLE calendar_events (id text PRIMARY KEY, starts_at timestamptz);
+CREATE TABLE tasks (id text PRIMARY KEY, created_at timestamptz);
+CREATE TABLE audit_logs (id text PRIMARY KEY, actor_id text, actor_name text, action text, target text, details jsonb, occurred_at timestamptz DEFAULT now());
+CREATE TABLE grading_settings (id text PRIMARY KEY, written numeric, exam numeric, performance numeric);
+INSERT INTO school_years (id,name,active,current_quarter) VALUES ('year','Test year',true,1);
+INSERT INTO grade_levels (id,grade_number,name) VALUES ('grade',4,'Grade 4');
+INSERT INTO grade_subjects VALUES ('math','year','grade','Math');
+INSERT INTO sections VALUES ('c2','year','grade','Test section','teacher');
+INSERT INTO teaching_assignments (id,section_id,teacher_id,subject_id) VALUES ('assignment','c2','teacher','math');
+INSERT INTO enrollments (id,student_id,section_id,grade_id,year_id,status) VALUES ('en','student','c2','grade','year','confirmed');
+INSERT INTO subject_enrollments VALUES ('en','math','year','grade');
+INSERT INTO parent_students VALUES ('parent','student');
+INSERT INTO curriculum_materials (id,year_id,grade_id,subject_id,quarter_number,title,kind,status,max_score,questions)
+VALUES ('fixture-quiz','year','grade','math',1,'Practice','quiz','published',20,'[{"prompt":"First?","options":["A","B"],"answer":0},{"prompt":"Second?","options":["A","B"],"answer":1}]');
+INSERT INTO class_releases (id,material_id,subject_id,year_id,grade_id,section_id,teacher_id,snapshot,opens_at,due_at,status)
+VALUES ('w2','activity','math','year','grade','c2','teacher','{"title":"Written task","kind":"activity","subjectId":"math","maxScore":100,"quarter":1}',now()-interval '1 hour',now()+interval '1 day','published');

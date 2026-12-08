@@ -1,14 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { createApp } from '../server/index.js';
-import { DEMO_PASSWORD } from './fixtures/seed.js';
+import { schoolDatabase } from './fixtures/http-db.js';
 
-test('HTTP academic release, hidden answer keys, score enforcement and restart persistence', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'casa-academic-'));
-  let server = createApp({ dataDir: dir });
+test('HTTP academic release, hidden answer keys, score enforcement and restart persistence', async t => {
+  const {createApp, origin, password} = await schoolDatabase(t);
+  let server = createApp();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   let base = `http://127.0.0.1:${server.address().port}`;
 
@@ -16,8 +12,8 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
     const login = async (username, role) => {
       const r = await fetch(base + '/api/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, role, password: DEMO_PASSWORD }),
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, role, password }),
       });
       assert.equal(r.status, 200);
       return {
@@ -30,6 +26,7 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
       fetch(base + '/api/action', {
         method: 'POST',
         headers: {
+          Origin: origin,
           Cookie: s.cookie,
           'Content-Type': 'application/json',
           'X-CSRF-Token': s.csrf,
@@ -39,12 +36,12 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
 
     const teacher = await login('teacher', 'teacher');
     const student = await login('student', 'student');
-    const other = await login('student5demo', 'student');
+    const other = await login('other', 'student');
 
-    assert.ok(!JSON.stringify(student.state).includes('sample-quiz-g4'));
+    assert.ok(!JSON.stringify(student.state).includes('fixture-quiz'));
 
     const result = await send(teacher, 'school.release.save', {
-      materialId: 'sample-quiz-g4',
+      materialId: 'fixture-quiz',
       sectionId: 'c2',
       opensAt: new Date(Date.now() - 10000).toISOString(),
       due: new Date(Date.now() + 3600000).toISOString(),
@@ -54,7 +51,7 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
     assert.equal(result.status, 200);
 
     const rid = (await result.json()).state.releases.find(
-      (r) => r.materialId === 'sample-quiz-g4'
+      (r) => r.materialId === 'fixture-quiz'
     ).id;
 
     assert.equal(
@@ -88,14 +85,14 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
     assert.equal(
       (
         await send(student, 'school.material.publish', {
-          id: 'sample-quiz-g4',
+          id: 'fixture-quiz',
         })
       ).status,
       403
     );
 
     await new Promise((r) => server.close(r));
-    server = createApp({ dataDir: dir });
+    server = createApp();
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${server.address().port}`;
 
@@ -110,6 +107,5 @@ test('HTTP academic release, hidden answer keys, score enforcement and restart p
     );
   } finally {
     await new Promise((r) => server.close(r));
-    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
