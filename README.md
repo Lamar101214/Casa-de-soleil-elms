@@ -14,7 +14,7 @@
 
 *Original Figma reference: [CasaDeSoleil](https://www.figma.com/design/raDAFj9pTXlm9QQnaQmsVh/CasaDeSoleil)*
 
-## 👥 Collaborators
+##  Collaborators
 
 <div align="center">
   <table>
@@ -38,9 +38,9 @@
         </a>
       </td>
       <td align="center">
-        <a href="https://github.com/chyloumered662-a11y">
-          <img src="https://github.com/chyloumered662-a11y.png" width="100px;" alt="Chylou E. Merced"/><br />
-          <sub><b>@chyloumered662-a11y</b></sub>
+        <a href="https://github.com/chyloumerced662-a11y">
+          <img src="https://github.com/chyloumerced662-a11y.png" width="100px;" alt="Chylou E. Merced"/><br />
+          <sub><b>@chyloumerced662-a11y</b></sub>
         </a>
       </td>
     </tr>
