@@ -68,10 +68,4 @@ Existing server RBAC and academic rules are preserved. The browser uses the Node
 
 Start with [ACADEMIC_SETUP.md](ACADEMIC_SETUP.md) for the full setup order and migration notes. Admins now own the curriculum by school year, grade, subject, and quarter; teachers release versioned activities to their own sections. Confirmed enrollment drives student content. Includes four-quarter lessons, PDF uploads, timed MCQ/True-False quizzes, quarterly grade views, configurable category weights, and preserved enrollment history. Existing older records migrate automatically.
 
-## ⚙️ Run on your computer
 
-Use **Node.js 20 or later**. Configure an initialized school database with `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Configure the private attachment bucket with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the server. Start the project with:
-
-```sh
-npm ci
-npm start
