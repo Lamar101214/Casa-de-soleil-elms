@@ -48,10 +48,25 @@
   <p>Developed by a four-member BSIT development team at STI College Balagtas.</p>
 </div>
 
-##  Project Context
+## Project Context
 
 **Application Development and Emerging Technologies (1st Semester, SY 2026–2027)** — Developed for Casa De Soleil Child Development Center under the guidance of Professor Alejandro Jr. Burgos.
-##  Redesigned Edition – December 2026
+
+### Project Adviser
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <a href="https://github.com/abbrgsjr">
+          <img src="https://github.com/abbrgsjr.png" width="100px;" alt="Professor Alejandro Jr. Burgos"/><br />
+          <sub><b>Prof. Alejandro Jr. Burgos</b></sub><br />
+          <sub>Project Adviser</sub>
+        </a>
+      </td>
+    </tr>
+  </table>
+</div>
 
 The main project uses an original burgundy, muted gold, and cream interface, authorized as a redesign of the original Figma implementation. The original school crest and assets remain, while navigation, typography, spacing, cards, and dashboards have been rebuilt.
 
