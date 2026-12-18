@@ -50,7 +50,7 @@
 
 ## Project Context
 
-**Application Development and Emerging Technologies (1st Semester, SY 2026–2027)** — Developed for Casa De Soleil Child Development Center under the guidance of Professor Alejandro Jr. Burgos.
+**Application Development and Emerging Technologies (1st Semester, SY 2026–2027)** — Developed for Casa De Soleil Child Development Center under the guidance of **Professor Alejandro Jr. Burgos**.
 
 ### Project Adviser
 
