@@ -51,7 +51,16 @@
 ##  Project Context
 
 **Application Development and Emerging Technologies (1st Semester, SY 2026–2027)** — Developed for Casa De Soleil Child Development Center under the guidance of Professor Alejandro Jr. Burgos.
-
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <a href="https://github.comabbrgsjr">
+          <img src="https://github.com/abbrgsjr.png" width="100px;" alt="Laurenz Marion S. Talabucon"/><br />
+          <sub><b>abbrgsjr</b></sub>
+        </a>
+      </td>
+    
 ##  Redesigned Edition – December 2026
 
 The main project uses an original burgundy, muted gold, and cream interface, authorized as a redesign of the original Figma implementation. The original school crest and assets remain, while navigation, typography, spacing, cards, and dashboards have been rebuilt.
